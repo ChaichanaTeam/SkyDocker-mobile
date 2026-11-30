@@ -11,6 +11,8 @@ export type FlyingPrivilege = Exclude<
   "operator_number"
 >;
 
+export type DocumentStatuses = "approved" | "denied" | "waiting" | "withdrawn";
+
 export type PilotProfile = {
   id: number;
   first_name: string | null;
@@ -25,6 +27,15 @@ export type UpdateProfilePayload = Partial<{
   phone_number: string;
   show_to_public: boolean;
 }>;
+
+export type VerificationDocument = {
+  id: number;
+  status: DocumentStatuses;
+  document_types: string[];
+  reason: string;
+  created_at: string;
+  verified_at: string;
+};
 
 export type PilotDocument = {
   document_type: string;

@@ -31,4 +31,7 @@ export const PILOTS_CONFIG = {
 export const VERIFICATION_CONFIG = {
   PREVIEW: () => "api/v1/verification-requests/preview",
   CREATE: () => "api/v1/verification-requests/",
+  WITHDRAW: (requestId: number) =>
+    `api/v1/verification-requests/${requestId}/withdraw`,
+  VERIFICATION_REQUESTS: () => "api/v1/pilots/me/verification-requests",
 } as const;

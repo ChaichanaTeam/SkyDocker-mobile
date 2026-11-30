@@ -1,50 +1,43 @@
-import { Ionicons } from "@expo/vector-icons";
-import * as WebBrowser from "expo-web-browser";
-import { ActivityIndicator, Alert, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
-import { useDocuments } from "@/hooks/useDocuments";
 import { TextField } from "@/components/shared/ui/Text/TextField";
-import { colors } from "@/theme";
-import { getMyDocuments } from "@app/api/services/pilots.service";
-import type {
-  PilotDocument,
-  VerificationDocumentType,
-} from "@app/api/types/pilots";
+import { DocumentCard } from "@/components/ui/map/MapScreen/profile/DocumentCard";
+import { SwipeToDelete } from "@/components/ui/map/MapScreen/profile/SwipeToDelete";
+import { useDocuments, useVerificationRequest } from "@/hooks/useDocuments";
+import { useOpenDocuments } from "@/hooks/useOpenDocuments";
+import { useRequestActions } from "@/hooks/useRequestActions";
+import { useRequestCards } from "@/hooks/useRequestCards";
 import { profileStyles as styles } from "@components/ui/map/MapScreen/styles/ProfileSheet.styles";
-import { DOCUMENT_TYPE_TITLES } from "@/validators/types/documentTypes";
-import { getApiErrorMessages } from "@/utils/apiErrorMessages";
 
 export const DocumentsList = () => {
   const { data, loading, error, reload } = useDocuments();
+  const { openDocument } = useOpenDocuments();
+  const {
+    data: requests,
+    loading: requestsLoading,
+    error: requestsError,
+    reload: reloadRequests,
+  } = useVerificationRequest();
+  const { hiddenIds, confirmHide, confirmWithdraw } =
+    useRequestActions(reloadRequests);
 
-  const openDocument = async (document: PilotDocument) => {
-    try {
-      const documents = await getMyDocuments();
-      const freshDocument = documents.find(
-        (item) =>
-          item.document_type === document.document_type &&
-          item.size === document.size &&
-          item.uploaded_at === document.uploaded_at,
-      );
-
-      if (!freshDocument) {
-        throw new Error("This document is no longer available.");
-      }
-
-      await WebBrowser.openBrowserAsync(freshDocument.url);
-    } catch (openError: unknown) {
-      Alert.alert(
-        "Unable to open document",
-        getApiErrorMessages(openError)[0],
-      );
-    }
-  };
+  const { waiting, denied } = useRequestCards(requests, hiddenIds);
+  const isEmpty =
+    !loading &&
+    !requestsLoading &&
+    !error &&
+    !requestsError &&
+    data?.length === 0 &&
+    waiting.length === 0 &&
+    denied.length === 0;
 
   return (
     <>
       <TextField style={styles.sectionTitle}>Documents</TextField>
 
-      {loading && <ActivityIndicator style={{ marginTop: 24 }} />}
+      {(loading || requestsLoading) && (
+        <ActivityIndicator style={{ marginTop: 24 }} />
+      )}
 
       {!loading && error && (
         <Pressable onPress={reload}>
@@ -52,48 +45,76 @@ export const DocumentsList = () => {
         </Pressable>
       )}
 
-      {!loading && !error && data?.length === 0 && (
-        <TextField style={styles.emptyText}>
-          No approved documents yet
-        </TextField>
+      {!requestsLoading && requestsError && (
+        <Pressable onPress={reloadRequests}>
+          <TextField style={styles.emptyText}>
+            {requestsError}. Tap to retry
+          </TextField>
+        </Pressable>
+      )}
+
+      {isEmpty && (
+        <TextField style={styles.emptyText}>No documents yet</TextField>
+      )}
+
+      {waiting.length > 0 && (
+        <>
+          <TextField style={styles.sectionLabel}>
+            Waiting for approval
+          </TextField>
+          <View style={styles.list}>
+            {waiting.map((card) => (
+              <SwipeToDelete
+                key={card.key}
+                onDelete={() => confirmWithdraw(card.requestId)}
+              >
+                <DocumentCard
+                  document_type={card.documentType}
+                  uploaded_at={card.createdAt}
+                  status="waiting"
+                />
+              </SwipeToDelete>
+            ))}
+          </View>
+        </>
       )}
 
       {!loading && !error && data && data.length > 0 && (
-        <View style={styles.list}>
-          {data.map((document) => (
-            <Pressable
-              key={document.url}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${document.document_type} document`}
-              onPress={() => openDocument(document)}
-              style={styles.card}
-            >
-              <View style={styles.iconBox}>
-                <Ionicons
-                  color={colors.pressableActive1}
-                  name="document-text-outline"
-                  size={24}
+        <>
+          <TextField style={styles.sectionLabel}>Approved</TextField>
+          <View style={styles.list}>
+            {data.map((document) => (
+              <DocumentCard
+                key={document.url}
+                document_type={document.document_type}
+                uploaded_at={document.uploaded_at}
+                onPress={() => openDocument(document)}
+                status="approved"
+              />
+            ))}
+          </View>
+        </>
+      )}
+
+      {denied.length > 0 && (
+        <>
+          <TextField style={styles.sectionLabel}>Denied</TextField>
+          <View style={styles.list}>
+            {denied.map((card) => (
+              <SwipeToDelete
+                key={card.key}
+                onDelete={() => confirmHide(card.requestId)}
+              >
+                <DocumentCard
+                  document_type={card.documentType}
+                  uploaded_at={card.createdAt}
+                  reason={card.reason}
+                  status="denied"
                 />
-              </View>
-              <View style={styles.cardTexts}>
-                <TextField style={styles.cardTitle}>
-                  {Object.prototype.hasOwnProperty.call(
-                    DOCUMENT_TYPE_TITLES,
-                    document.document_type,
-                  )
-                    ? DOCUMENT_TYPE_TITLES[
-                        document.document_type as VerificationDocumentType
-                      ]
-                    : document.document_type}
-                </TextField>
-                <TextField style={styles.cardSubtitle}>
-                  Uploaded {new Date(document.uploaded_at).toLocaleDateString()}
-                </TextField>
-              </View>
-              <Ionicons color="#9A9A9A" name="chevron-forward" size={18} />
-            </Pressable>
-          ))}
-        </View>
+              </SwipeToDelete>
+            ))}
+          </View>
+        </>
       )}
     </>
   );
