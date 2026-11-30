@@ -116,6 +116,13 @@ export const profileStyles = StyleSheet.create({
     marginTop: 12,
   },
 
+  sectionLabel: {
+    color: "#1B2340",
+    fontFamily: typography.interRegular,
+    fontSize: 13,
+    marginTop: 12,
+  },
+
   emptyText: {
     color: "#6B6B6B",
     fontFamily: typography.interRegular,
@@ -134,6 +141,14 @@ export const profileStyles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 2,
+  },
+  deleteOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "flex-start",
+    backgroundColor: "#D64545",
+    borderRadius: 16,
+    justifyContent: "center",
+    paddingLeft: 28,
   },
   iconBox: {
     alignItems: "center",
@@ -158,6 +173,25 @@ export const profileStyles = StyleSheet.create({
     fontFamily: typography.interRegular,
     fontSize: 13,
     marginTop: 2,
+  },
+  cardTitleRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  statusDot: {
+    borderRadius: 4,
+    height: 8,
+    width: 8,
+  },
+  statusDot_waiting: {
+    backgroundColor: "#F5D547",
+  },
+  statusDot_approved: {
+    backgroundColor: "#6EE75A",
+  },
+  statusDot_denied: {
+    backgroundColor: "#F04C4C",
   },
 
   form: {

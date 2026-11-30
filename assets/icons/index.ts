@@ -15,6 +15,7 @@ import Gear from "@assets/icons/Gear.svg";
 import Documents from "@assets/icons/Documents.svg";
 import Calendar from "@assets/icons/Calendar.svg";
 import X from "@assets/icons/X.svg";
+import Trash from "@assets/icons/Trash.svg";
 
 type IconName =
   | "DroneIcon"
@@ -30,7 +31,8 @@ type IconName =
   | "CheckIn"
   | "Gear"
   | "Documents"
-  | "Calendar";
+  | "Calendar"
+  | "Trash";
 
 export const icons: Record<IconName, FC<SvgProps>> = {
   Phone,
@@ -47,6 +49,7 @@ export const icons: Record<IconName, FC<SvgProps>> = {
   Documents,
   Calendar,
   CheckIn,
+  Trash,
 };
 
 export { CheckIn, DroneIcon, UserIcon, NoEntry };

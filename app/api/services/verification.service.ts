@@ -1,7 +1,12 @@
 import { apiRequest } from "@app/api/client";
 import { VERIFICATION_CONFIG } from "@app/api/endpoints-config";
-import { parseVerificationPreview, parseVerificationRequest } from "@app/api/validators/response";
 import {
+  parseVerificationDocument,
+  parseVerificationPreview,
+  parseVerificationRequest,
+} from "@app/api/validators/response";
+import {
+  VerificationDocument,
   VerificationItem,
   VerificationPreviewPayload,
   VerificationPreviewResponse,
@@ -12,10 +17,14 @@ const UPLOAD_TIMEOUT_MS = 60_000;
 export const previewVerification = (
   payload: VerificationPreviewPayload,
 ): Promise<VerificationPreviewResponse> =>
-  apiRequest(VERIFICATION_CONFIG.PREVIEW(), {
-    method: "POST",
-    body: payload,
-  }, parseVerificationPreview);
+  apiRequest(
+    VERIFICATION_CONFIG.PREVIEW(),
+    {
+      method: "POST",
+      body: payload,
+    },
+    parseVerificationPreview,
+  );
 
 export const submitVerification = async (
   verificationToken: string,
@@ -32,10 +41,28 @@ export const submitVerification = async (
     } as unknown as Blob);
   });
 
-  return apiRequest(VERIFICATION_CONFIG.CREATE(), {
-    method: "POST",
-    body: form,
-    headers: { "X-Verification-Token": verificationToken },
-    timeoutMs: UPLOAD_TIMEOUT_MS,
-  }, parseVerificationRequest);
+  return apiRequest(
+    VERIFICATION_CONFIG.CREATE(),
+    {
+      method: "POST",
+      body: form,
+      headers: { "X-Verification-Token": verificationToken },
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    },
+    parseVerificationRequest,
+  );
 };
+
+export const verificationWithdraw = (requestId: number) =>
+  apiRequest(
+    VERIFICATION_CONFIG.WITHDRAW(requestId),
+    { method: "POST" },
+    parseVerificationRequest,
+  );
+
+export const verificationRequest = (): Promise<VerificationDocument[]> =>
+  apiRequest(
+    VERIFICATION_CONFIG.VERIFICATION_REQUESTS(),
+    { method: "GET" },
+    parseVerificationDocument,
+  );
