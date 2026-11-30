@@ -54,7 +54,7 @@ export const DocumentsList = () => {
       )}
 
       {isEmpty && (
-        <TextField style={styles.emptyText}>No documents yet</TextField>
+        <TextField style={styles.emptyText}>No documents yet here</TextField>
       )}
 
       {waiting.length > 0 && (
