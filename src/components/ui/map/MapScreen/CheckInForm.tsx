@@ -5,7 +5,6 @@ import { Button } from "@/components/shared/ui/Button/Button";
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import { colors } from "@/theme";
 import { CheckInDropdown } from "./CheckInDropdown";
-import { ActiveCheckIn } from "./ActiveCheckIn";
 import { CheckInTextField } from "./CheckInTextField";
 import {
   CHECK_IN_CATEGORY_DROPDOWN,
@@ -55,7 +54,6 @@ export const CheckInForm = ({
     ?? submitError
     ?? actionError
     ?? (checkIns.uncertain ? 'Check-in status is uncertain. Refresh status first.' : null);
-  const activeError = checkIns.error ?? actionError;
   const refreshStatus = async (): Promise<void> => {
     setActionError(null);
     try {
@@ -95,19 +93,10 @@ export const CheckInForm = ({
         ]}
         variant="title"
       >
-        {checkIns.active ? 'Active check-in' : 'Create new check in'}
+        Create new check in
       </TextField>
 
       {checkIns.loading ? <TextField>Loading pilot data…</TextField> : null}
-      {checkIns.active ? (
-        <ActiveCheckIn
-          checkIns={checkIns}
-          error={activeError}
-          isMutationPending={isMutationPending}
-          onActionError={setActionError}
-        />
-      ) : (
-        <>
       <View
         style={[
           styles.dropdownStack,
@@ -178,34 +167,32 @@ export const CheckInForm = ({
         </TextField>
       ) : null}
 
-          {checkIns.uncertain ? (
-            <Button
-              disabled={isMutationPending}
-              onPress={() => void refreshStatus()}
-              size="small"
-              variant="text"
-            >
-              <TextField>Refresh status</TextField>
-            </Button>
-          ) : null}
+      {checkIns.uncertain ? (
+        <Button
+          disabled={isMutationPending}
+          onPress={() => void refreshStatus()}
+          size="small"
+          variant="text"
+        >
+          <TextField>Refresh status</TextField>
+        </Button>
+      ) : null}
 
-          <View style={styles.actionFooter}>
-            <Button
-              disabled={isSubmitDisabled || isMutationPending || isSubmitting || checkIns.loading || !!checkIns.error || !checkIns.phone || checkIns.uncertain}
-              loading={isSubmitting}
-              onPress={submitForm}
-              size="large"
-              style={[
-                styles.createListButton,
-                isCompactLayout ? styles.createListButtonCompact : null,
-              ]}
-              variant="secondary"
-            >
-              <TextField color={colors.backgroundWhite}>Create new check-in</TextField>
-            </Button>
-          </View>
-        </>
-      )}
+      <View style={styles.actionFooter}>
+        <Button
+          disabled={isSubmitDisabled || isMutationPending || isSubmitting || checkIns.loading || !!checkIns.error || !checkIns.phone || checkIns.uncertain}
+          loading={isSubmitting}
+          onPress={submitForm}
+          size="large"
+          style={[
+            styles.createListButton,
+            isCompactLayout ? styles.createListButtonCompact : null,
+          ]}
+          variant="secondary"
+        >
+          <TextField color={colors.backgroundWhite}>Create new check-in</TextField>
+        </Button>
+      </View>
     </View>
   );
 };

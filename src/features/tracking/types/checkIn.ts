@@ -22,11 +22,18 @@ export type DroneOption = {
   maxHeightM: number;
   maxRangeM: number;
 };
+export type ActiveCheckIn = {
+  feature: CheckInFeature;
+  droneId: number;
+  missionId: number | null;
+};
 export type CheckInMutation = "preview" | "create" | "end";
 export type CachedCustomDrone = { weight: string; drone: DroneOption };
 
 export type CheckInSession = {
   active: CheckInFeature | null;
+  activeDroneId: number | null;
+  activeMissionId: number | null;
   create: (
     values: CheckInDraftValues,
     onCustomDroneCreated?: (drone: DroneOption) => void,

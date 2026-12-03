@@ -1,33 +1,44 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Marker, type MapMarker } from "react-native-maps";
+import { Marker } from "react-native-maps";
 
 import { DroneIcon } from "@assets/icons";
 import { styles } from "@components/ui/map/MapScreen/styles/CheckInMarker.styles";
-import { CHECK_IN_STATUS_CONFIG } from "@features/tracking/constants/checkIn";
+import {
+  CHECK_IN_MARKER_TRACK_MS,
+  CHECK_IN_STATUS_CONFIG,
+} from "@features/tracking/constants/checkIn";
 import type { CheckInMarkerProps } from "./types/CheckInMarker";
 
 export const CheckInMarker = ({
   checkIn,
+  onPress,
 }: CheckInMarkerProps): React.JSX.Element => {
-  const markerRef = useRef<MapMarker>(null);
   const { backgroundColor, iconColor, label } =
     CHECK_IN_STATUS_CONFIG[checkIn.properties.status];
-  const redraw = useCallback(() => markerRef.current?.redraw(), []);
+  const appearance = `${backgroundColor}|${iconColor}`;
+  const [frozenAppearance, setFrozenAppearance] = useState<string | null>(null);
 
+  // A snapshot taken before the SVG icon paints is blank, so track view changes
+  // briefly after mount and after each appearance change, then freeze.
   useEffect(() => {
-    const frame = requestAnimationFrame(redraw);
-    return () => cancelAnimationFrame(frame);
-  }, [backgroundColor, iconColor, redraw]);
+    const timer = setTimeout(
+      () => setFrozenAppearance(appearance),
+      CHECK_IN_MARKER_TRACK_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [appearance]);
+
+  const handlePress = (): void => onPress(checkIn.properties.id);
 
   return (
     <Marker
       accessibilityLabel={`Drone check-in: ${label}`}
       coordinate={checkIn.coordinate}
-      ref={markerRef}
-      tracksViewChanges={false}
+      onPress={handlePress}
+      tracksViewChanges={frozenAppearance !== appearance}
     >
-      <View onLayout={redraw} style={[styles.pin, { backgroundColor }]}>
+      <View style={[styles.pin, { backgroundColor }]}>
         <DroneIcon color={iconColor} height={24} width={25} />
       </View>
     </Marker>

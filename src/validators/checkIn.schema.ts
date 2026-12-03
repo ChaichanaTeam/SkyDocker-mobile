@@ -7,6 +7,7 @@ import type {
   CustomDroneCreateRequest,
 } from "@app/api/types/checkIn";
 import type {
+  ActiveCheckIn,
   CheckInDraftValues,
   DroneOption,
   MissionOption,
@@ -24,6 +25,7 @@ import {
 } from "./constants/checkIn";
 import type {
   CheckInPoint,
+  ParsedPointFeature,
   PilotContact,
   ReceivedCheckInPreview,
 } from "./types/checkIn";
@@ -233,7 +235,7 @@ export const previewIsValid = (
   now <
   preview.receivedAt + preview.expires_in * 1000 - PREVIEW_EXPIRY_MARGIN_MS;
 
-export const parseCheckInFeature = (value: unknown): CheckInFeature => {
+const parsePoint = (value: unknown): ParsedPointFeature => {
   if (
     !record(value) ||
     value.type !== "Feature" ||
@@ -248,7 +250,14 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     !record(value.properties)
   )
     return invalid();
-  const p = value.properties;
+  return [
+    [value.geometry.coordinates[0], value.geometry.coordinates[1]],
+    value.properties,
+  ];
+};
+
+export const parseCheckInFeature = (value: unknown): CheckInFeature => {
+  const [coordinates, p] = parsePoint(value);
   if (
     !id(p.id) ||
     !tag(p.country_tag) ||
@@ -264,13 +273,7 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     return invalid();
   return {
     type: "Feature",
-    geometry: {
-      type: "Point",
-      coordinates: [
-        value.geometry.coordinates[0],
-        value.geometry.coordinates[1],
-      ],
-    },
+    geometry: { type: "Point", coordinates },
     properties: {
       id: p.id,
       country_tag: p.country_tag,
@@ -281,6 +284,42 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
       height: p.height,
       time: p.time,
       start_at: p.start_at,
+    },
+  };
+};
+// GET /pilots/me/check-ins/active returns the pilot shape: drone_id/mission_id/starts_at, no contact/country.
+export const parseActiveCheckIn = (value: unknown): ActiveCheckIn => {
+  const [coordinates, p] = parsePoint(value);
+  if (
+    !id(p.id) ||
+    !id(p.drone_id) ||
+    !(p.mission_id === null || p.mission_id === undefined || id(p.mission_id)) ||
+    !tag(p.country_tag) ||
+    typeof p.status !== "string" ||
+    typeof p.range !== "number" ||
+    typeof p.height !== "number" ||
+    typeof p.time !== "number" ||
+    typeof p.starts_at !== "string" ||
+    !Number.isFinite(Date.parse(p.starts_at))
+  )
+    return invalid();
+  return {
+    droneId: p.drone_id,
+    missionId: id(p.mission_id) ? p.mission_id : null,
+    feature: {
+      type: "Feature",
+      geometry: { type: "Point", coordinates },
+      properties: {
+        id: p.id,
+        country_tag: p.country_tag,
+        country: p.country_tag,
+        status: checkInStatus(p.status) ? p.status : "unknown",
+        contact: "",
+        range: p.range,
+        height: p.height,
+        time: p.time,
+        start_at: p.starts_at,
+      },
     },
   };
 };

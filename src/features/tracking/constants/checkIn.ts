@@ -16,3 +16,5 @@ export const CHECK_IN_STATUS_CONFIG = {
 
 export const CHECK_IN_MAP_DEBOUNCE_MS = 300;
 export const CHECK_IN_MAP_REFRESH_MS = 30_000;
+// Long enough for the async SVG icon to paint before the marker bitmap is frozen.
+export const CHECK_IN_MARKER_TRACK_MS = 500;

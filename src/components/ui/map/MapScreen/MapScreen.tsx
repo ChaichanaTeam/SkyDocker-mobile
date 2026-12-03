@@ -29,6 +29,7 @@ import { useGeoZones } from "@/hooks/useGeoZones";
 import { findZonesAtPoint } from "@/utils/geoConvert";
 import { BoundingBox, GeoZoneFeature } from "@app/api/types/geoZone";
 
+import { CheckInInfoSheet } from "@components/ui/map/MapScreen/CheckInInfoSheet";
 import { CheckInMarker } from "@components/ui/map/MapScreen/CheckInMarker";
 import { DroneInfoSheet } from "@components/ui/map/MapScreen/DroneInfoSheet";
 import { GeoZoneInfoSheet } from "@components/ui/map/MapScreen/GeoZoneInfoSheet";
@@ -41,6 +42,10 @@ import type {
   SessionMapType,
 } from "@components/ui/map/MapScreen/types/types";
 import { GeoZonesLayer } from "@features/tracking/GeoZonesLayer";
+import {
+  isCheckInVisible,
+  toCheckInMapMarker,
+} from "@features/tracking/mappers/checkInMapMarker";
 
 const MAX_ZONES_DELTA = 0.5;
 
@@ -80,6 +85,9 @@ export const MapScreen = () => {
   const [initialRegion, setInitialRegion] = useState<Region | null>(null);
   const [isZoomedOut, setIsZoomedOut] = useState<boolean>(false);
   const [zonesAtTap, setZonesAtTap] = useState<GeoZoneFeature[]>([]);
+  const [selectedCheckInId, setSelectedCheckInId] = useState<number | null>(
+    null,
+  );
   const {
     error,
     getFreshCoordinates,
@@ -90,7 +98,7 @@ export const MapScreen = () => {
   } = useFocusedForegroundLocation();
   const { zones, onRegionChange } = useGeoZones();
   const {
-    markers: checkIns,
+    markers: mapCheckIns,
     error: checkInMapError,
     onRegionChange: onCheckInRegionChange,
     refresh: refreshCheckIns,
@@ -103,6 +111,18 @@ export const MapScreen = () => {
   );
 
   const activeCheckInFeature = checkInSession.active;
+  // Own check-in stays on the map even when the bbox snapshot misses it.
+  const checkIns = useMemo(
+    () =>
+      activeCheckInFeature &&
+      isCheckInVisible(activeCheckInFeature) &&
+      !mapCheckIns.some(
+        (marker) => marker.properties.id === activeCheckInFeature.properties.id,
+      )
+        ? [...mapCheckIns, toCheckInMapMarker(activeCheckInFeature)]
+        : mapCheckIns,
+    [activeCheckInFeature, mapCheckIns],
+  );
   const rangeCircle = activeCheckInFeature
     ? {
         center: {
@@ -218,6 +238,44 @@ export const MapScreen = () => {
     setZonesAtTap([]);
   }, []);
 
+  const activeCheckInId = activeCheckInFeature?.properties.id ?? null;
+  const isOwnCheckInSelected =
+    selectedCheckInId !== null && selectedCheckInId === activeCheckInId;
+  const selectedCheckIn =
+    checkIns.find((marker) => marker.properties.id === selectedCheckInId)
+      ?.properties ?? null;
+
+  const showCheckInInfo = useCallback(
+    (id: number): void => {
+      setZonesAtTap([]);
+      closeProfileSheet();
+      closeDroneSheet();
+      setSelectedCheckInId(id);
+    },
+    [closeDroneSheet, closeProfileSheet],
+  );
+
+  const showActiveCheckIn = useCallback((): void => {
+    if (activeCheckInId !== null) showCheckInInfo(activeCheckInId);
+  }, [activeCheckInId, showCheckInInfo]);
+
+  const closeCheckInInfo = useCallback((): void => {
+    setSelectedCheckInId(null);
+    openDroneSheet();
+  }, [openDroneSheet]);
+
+  // Own check-in ended, or the marker left the map: close its popup.
+  const previousActiveId = useRef(activeCheckInId);
+  useEffect(() => {
+    const endedOwn =
+      previousActiveId.current !== null &&
+      activeCheckInId === null &&
+      selectedCheckInId === previousActiveId.current;
+    previousActiveId.current = activeCheckInId;
+    if (selectedCheckInId !== null && (endedOwn || !selectedCheckIn))
+      closeCheckInInfo();
+  }, [activeCheckInId, closeCheckInInfo, selectedCheckIn, selectedCheckInId]);
+
   const handleNoticeAction = useCallback((): void => {
     if (error?.reason === "permission-denied" && !permission.canAskAgain) {
       Linking.openSettings().catch(() => {
@@ -241,12 +299,21 @@ export const MapScreen = () => {
 
   const handleMapPress = useCallback(
     (event: MapPressEvent): void => {
+      // Android also fires map onPress for marker taps.
+      if (event.nativeEvent.action === "marker-press") return;
+      if (selectedCheckInId !== null) closeCheckInInfo();
       collapseDroneSheet();
       closeProfileSheet();
       const { latitude, longitude } = event.nativeEvent.coordinate;
       setZonesAtTap(findZonesAtPoint(zones, latitude, longitude));
     },
-    [collapseDroneSheet, closeProfileSheet, zones],
+    [
+      closeCheckInInfo,
+      collapseDroneSheet,
+      closeProfileSheet,
+      selectedCheckInId,
+      zones,
+    ],
   );
 
   return (
@@ -268,7 +335,11 @@ export const MapScreen = () => {
           <GeoZonesLayer zones={zones} />
 
           {checkIns.map((checkIn) => (
-            <CheckInMarker checkIn={checkIn} key={checkIn.key} />
+            <CheckInMarker
+              checkIn={checkIn}
+              key={checkIn.key}
+              onPress={showCheckInInfo}
+            />
           ))}
 
           {rangeCircle ? (
@@ -366,6 +437,7 @@ export const MapScreen = () => {
         onCheckInPress={() => setZonesAtTap([])}
         onProfilePress={openProfileSheet}
         onWikiPress={() => {}}
+        onShowActiveCheckIn={showActiveCheckIn}
       />
 
       {isProfileSheetVisible ? (
@@ -378,6 +450,14 @@ export const MapScreen = () => {
       <GeoZoneInfoSheet
         zones={zonesAtTap}
         onClose={closeGeoZoneInfoSheet}
+      />
+
+      <CheckInInfoSheet
+        checkIn={selectedCheckIn}
+        checkIns={checkInSession}
+        isMutationPending={checkInSession.mutation !== null}
+        isOwn={isOwnCheckInSelected}
+        onClose={closeCheckInInfo}
       />
     </GestureHandlerRootView>
   );

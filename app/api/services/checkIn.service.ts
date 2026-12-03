@@ -14,10 +14,12 @@ import type {
 } from "@app/api/types/checkIn";
 import type { BoundingBox } from "@app/api/types/geoZone";
 import type {
+  ActiveCheckIn,
   DroneOption,
   MissionOption,
 } from "@features/tracking/types/checkIn";
 import {
+  parseActiveCheckIn,
   parseCheckInCollection,
   parseCheckInFeature,
   parseCountry,
@@ -97,12 +99,12 @@ export const createCheckIn = (checkinToken: string): Promise<CheckInFeature> =>
 export const endCheckIn = (): Promise<CheckInFeature> =>
   apiRequest(CHECK_IN_CONFIG.END(), { method: "POST" }, parseCheckInFeature);
 
-export const fetchActiveCheckIn = async (): Promise<CheckInFeature | null> => {
+export const fetchActiveCheckIn = async (): Promise<ActiveCheckIn | null> => {
   try {
     return await apiRequest(
       PILOTS_CONFIG.ACTIVE_CHECK_IN(),
       { method: "GET" },
-      parseCheckInFeature,
+      parseActiveCheckIn,
     );
   } catch (error) {
     if (isApiError(error) && error.kind === "http" && error.status === 404)

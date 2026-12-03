@@ -5,6 +5,7 @@ import type { MapType } from "react-native-maps";
 
 import type { CheckInSession } from "@features/tracking";
 import type { GeoZoneFeature } from "@app/api/types/geoZone";
+import type { CheckInFeature } from "@app/api/types/checkIn";
 
 export type MapAppearance = "light" | "dark";
 export type SessionMapType = Extract<MapType, "standard" | "satellite">;
@@ -42,6 +43,7 @@ export type DroneInfoSheetProps = {
   onWikiPress: () => void;
   onProfilePress: () => void;
   onDraftRangeChange?: (rangeM: number | null) => void;
+  onShowActiveCheckIn: () => void;
 };
 
 export type CheckInDropdownFieldKey = "mission" | "drone" | "category";
@@ -118,5 +120,13 @@ export type CheckInSheetProps = {
 
 export type GeoZoneInfoSheetProps = {
   zones: GeoZoneFeature[];
+  onClose: () => void;
+};
+
+export type CheckInInfoSheetProps = {
+  checkIn: CheckInFeature["properties"] | null;
+  checkIns: CheckInSession;
+  isOwn: boolean;
+  isMutationPending: boolean;
   onClose: () => void;
 };
