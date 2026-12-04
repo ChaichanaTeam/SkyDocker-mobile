@@ -17,3 +17,6 @@ export const formatFlightTime = (seconds: number): string => {
   if (hours === 0) return `${minutes} min`;
   return minutes === 0 ? `${hours}h` : `${hours}h ${minutes} min`;
 };
+
+export const formatDistance = (meters: number): string =>
+  meters >= 1000 ? `${Number((meters / 1000).toFixed(2))}km` : `${meters}m`;

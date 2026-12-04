@@ -1,7 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useState } from "react";
 import {
   BackHandler,
+  Image,
   Pressable,
   useWindowDimensions,
   View,
@@ -12,14 +13,15 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TextField } from "@/components/shared/ui/Text/TextField";
-import { colors } from "@/theme";
-import { DroneIcon } from "@assets/icons";
 
 import { useCheckInSheetGesture } from "@/components/ui/map/MapScreen/hooks/useCheckInSheetGesture";
 import { styles } from "@/components/ui/map/MapScreen/styles/CheckInInfoSheet.styles";
-import { styles as cardStyles } from "@/components/ui/map/MapScreen/styles/DroneInfoSheet.styles";
 import type { CheckInInfoSheetProps } from "@/components/ui/map/MapScreen/types/types";
-import { formatFlightTime, formatStartTime } from "@/components/ui/map/MapScreen/utils/checkInInfo";
+import {
+  formatDistance,
+  formatFlightTime,
+  formatStartTime,
+} from "@/components/ui/map/MapScreen/utils/checkInInfo";
 
 import { ActiveCheckIn } from "./ActiveCheckIn";
 
@@ -79,27 +81,27 @@ export const CheckInInfoSheet = ({
   );
   const specs = [
     {
-      icon: "time-outline",
+      icon: "airplane-takeoff",
       label: "Start: ",
       value: formatStartTime(checkIn.start_at),
       accent: true,
     },
     {
-      icon: "hourglass-outline",
+      icon: "clock-outline",
       label: "Flight time: ",
       value: formatFlightTime(checkIn.time),
       accent: true,
     },
     {
-      icon: "resize-outline",
+      icon: "arrow-expand-vertical",
       label: "Height: ",
-      value: `${checkIn.height} m`,
+      value: formatDistance(checkIn.height),
       accent: false,
     },
     {
-      icon: "navigate-outline",
+      icon: "map-marker-path",
       label: "Range: ",
-      value: `${checkIn.range} m`,
+      value: formatDistance(checkIn.range),
       accent: false,
     },
   ] as const;
@@ -130,37 +132,51 @@ export const CheckInInfoSheet = ({
       </GestureDetector>
 
       <View style={styles.content}>
-        <View style={cardStyles.imageCard}>
-          <DroneIcon color={colors.text5} height={56} width={58} />
+        <View style={styles.imageCard}>
+          <Image
+            resizeMode="cover"
+            source={require("@assets/images/drone.png")}
+            style={styles.image}
+          />
         </View>
 
-        <TextField style={cardStyles.droneName}>{droneName}</TextField>
+        <TextField style={styles.droneName}>{droneName}</TextField>
         {phone ? <TextField style={styles.phone}>{phone}</TextField> : null}
 
-        <View style={cardStyles.specsGrid}>
-          {specs.map((spec) => (
-            <View key={spec.label} style={cardStyles.specItem}>
-              <Ionicons color={colors.text5} name={spec.icon} size={16} />
-              <TextField style={cardStyles.specText}>
-                {spec.label}
-                <TextField
-                  style={[cardStyles.specText, spec.accent ? styles.specAccent : null]}
-                >
-                  {spec.value}
-                </TextField>
-              </TextField>
+        <View style={styles.specsGrid}>
+          {[specs.slice(0, 2), specs.slice(2)].map((row) => (
+            <View key={row[0].label} style={styles.specRow}>
+              {row.map((spec) => (
+                <View key={spec.label} style={styles.specItem}>
+                  <MaterialCommunityIcons
+                    color="#000000"
+                    name={spec.icon}
+                    size={16}
+                  />
+                  <TextField style={styles.specText}>
+                    {spec.label}
+                    <TextField
+                      style={[styles.specText, spec.accent ? styles.specAccent : null]}
+                    >
+                      {spec.value}
+                    </TextField>
+                  </TextField>
+                </View>
+              ))}
             </View>
           ))}
         </View>
 
         {isOwn ? (
           <>
-            <TextField style={cardStyles.currentMission}>
-              <TextField style={cardStyles.summaryLabel}>
-                Current Missions:{" "}
+            <View style={styles.currentMission}>
+              <TextField style={styles.currentMissionLabel}>
+                Current Missions:
               </TextField>
-              {mission?.label ?? "None"}
-            </TextField>
+              <TextField style={styles.currentMissionValue}>
+                {mission?.label ?? "None"}
+              </TextField>
+            </View>
             <View style={styles.actions}>
               <ActiveCheckIn
                 checkIns={checkIns}

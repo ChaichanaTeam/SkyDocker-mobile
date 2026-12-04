@@ -2,6 +2,7 @@
   Inter_400Regular,
   Inter_500Medium,
   Inter_700Bold,
+  Inter_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/inter";
 import * as SplashScreen from "expo-splash-screen";
@@ -35,6 +36,7 @@ export const StartupGate = ({
     Inter_400Regular,
     Inter_500Medium,
     Inter_700Bold,
+    Inter_800ExtraBold,
   });
   const [bootstrapComplete, setBootstrapComplete] = useState(false);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
