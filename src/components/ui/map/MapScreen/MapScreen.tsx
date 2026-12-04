@@ -35,6 +35,7 @@ import { DroneInfoSheet } from "@components/ui/map/MapScreen/DroneInfoSheet";
 import { GeoZoneInfoSheet } from "@components/ui/map/MapScreen/GeoZoneInfoSheet";
 import { MapControlButton } from "@components/ui/map/MapScreen/MapControlButton";
 import { ProfileSheet } from "@components/ui/map/MapScreen/ProfileSheet";
+import { useCheckInSelection } from "@components/ui/map/MapScreen/hooks/useCheckInSelection";
 import { toUserRegion } from "@components/ui/map/MapScreen/constants/mapRegion";
 import { styles } from "@components/ui/map/MapScreen/styles/MapScreen.styles";
 import type {
@@ -85,9 +86,6 @@ export const MapScreen = () => {
   const [initialRegion, setInitialRegion] = useState<Region | null>(null);
   const [isZoomedOut, setIsZoomedOut] = useState<boolean>(false);
   const [zonesAtTap, setZonesAtTap] = useState<GeoZoneFeature[]>([]);
-  const [selectedCheckInId, setSelectedCheckInId] = useState<number | null>(
-    null,
-  );
   const {
     error,
     getFreshCoordinates,
@@ -239,42 +237,24 @@ export const MapScreen = () => {
   }, []);
 
   const activeCheckInId = activeCheckInFeature?.properties.id ?? null;
-  const isOwnCheckInSelected =
-    selectedCheckInId !== null && selectedCheckInId === activeCheckInId;
-  const selectedCheckIn =
-    checkIns.find((marker) => marker.properties.id === selectedCheckInId)
-      ?.properties ?? null;
-
-  const showCheckInInfo = useCallback(
-    (id: number): void => {
-      setZonesAtTap([]);
-      closeProfileSheet();
-      closeDroneSheet();
-      setSelectedCheckInId(id);
-    },
-    [closeDroneSheet, closeProfileSheet],
-  );
-
-  const showActiveCheckIn = useCallback((): void => {
-    if (activeCheckInId !== null) showCheckInInfo(activeCheckInId);
-  }, [activeCheckInId, showCheckInInfo]);
-
-  const closeCheckInInfo = useCallback((): void => {
-    setSelectedCheckInId(null);
-    openDroneSheet();
-  }, [openDroneSheet]);
-
-  // Own check-in ended, or the marker left the map: close its popup.
-  const previousActiveId = useRef(activeCheckInId);
-  useEffect(() => {
-    const endedOwn =
-      previousActiveId.current !== null &&
-      activeCheckInId === null &&
-      selectedCheckInId === previousActiveId.current;
-    previousActiveId.current = activeCheckInId;
-    if (selectedCheckInId !== null && (endedOwn || !selectedCheckIn))
-      closeCheckInInfo();
-  }, [activeCheckInId, closeCheckInInfo, selectedCheckIn, selectedCheckInId]);
+  const clearOverlaysForCheckIn = useCallback((): void => {
+    setZonesAtTap([]);
+    closeProfileSheet();
+    closeDroneSheet();
+  }, [closeDroneSheet, closeProfileSheet]);
+  const {
+    selectedCheckInId,
+    selectedCheckIn,
+    isOwnCheckInSelected,
+    showCheckInInfo,
+    showActiveCheckIn,
+    closeCheckInInfo,
+  } = useCheckInSelection({
+    checkIns,
+    activeCheckInId,
+    onOpen: clearOverlaysForCheckIn,
+    onClose: openDroneSheet,
+  });
 
   const handleNoticeAction = useCallback((): void => {
     if (error?.reason === "permission-denied" && !permission.canAskAgain) {
