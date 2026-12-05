@@ -90,24 +90,6 @@ export const styles = StyleSheet.create({
   specAccent: {
     color: colors.checkInInfoAccent,
   },
-  currentMission: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 8,
-  },
-  currentMissionLabel: {
-    color: colors.checkInInfoMuted,
-    fontFamily: typography.interBold,
-    fontSize: 14,
-    lineHeight: 17,
-  },
-  currentMissionValue: {
-    color: "#000000",
-    flexShrink: 1,
-    fontFamily: typography.interBold,
-    fontSize: 14,
-    lineHeight: 17,
-  },
   actions: {
     marginTop: 16,
   },

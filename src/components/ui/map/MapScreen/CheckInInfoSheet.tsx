@@ -76,9 +76,6 @@ export const CheckInInfoSheet = ({
         ?.label ?? "Drone")
     : "Drone";
   const phone = (isOwn ? checkIns.phone : null) || checkIn.contact;
-  const mission = checkIns.missions.find(
-    (item) => item.id === checkIns.activeMissionId,
-  );
   const specs = [
     {
       icon: "airplane-takeoff",
@@ -168,24 +165,14 @@ export const CheckInInfoSheet = ({
         </View>
 
         {isOwn ? (
-          <>
-            <View style={styles.currentMission}>
-              <TextField style={styles.currentMissionLabel}>
-                Current Missions:
-              </TextField>
-              <TextField style={styles.currentMissionValue}>
-                {mission?.label ?? "None"}
-              </TextField>
-            </View>
-            <View style={styles.actions}>
-              <ActiveCheckIn
-                checkIns={checkIns}
-                error={checkIns.error ?? actionError}
-                isMutationPending={isMutationPending}
-                onActionError={setActionError}
-              />
-            </View>
-          </>
+          <View style={styles.actions}>
+            <ActiveCheckIn
+              checkIns={checkIns}
+              error={checkIns.error ?? actionError}
+              isMutationPending={isMutationPending}
+              onActionError={setActionError}
+            />
+          </View>
         ) : null}
       </View>
     </Animated.View>
