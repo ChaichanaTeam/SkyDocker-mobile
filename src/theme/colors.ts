@@ -36,6 +36,8 @@ export const colors = {
   checkInFormAccent: "#536BBA",
   checkInLightText: "#3A4252",
   checkInLightPlaceholder: "#C9C3C3",
+  checkInInfoAccent: "#A57CF2",
+  checkInInfoMuted: "#6B6B6B",
 
   //temp colors
   backgroundWhite: "#FFFFFF",

@@ -18,6 +18,7 @@ import { isApiError } from "@app/api/types/apiError";
 import type { CheckInFeature } from "@app/api/types/checkIn";
 import { mapCheckInErrorToMessage } from "@features/tracking/mappers/checkInErrorMapper";
 import type {
+  ActiveCheckIn,
   CachedCustomDrone,
   CheckInDraftValues,
   CheckInMutation,
@@ -56,6 +57,10 @@ export const useCheckIns = (
   const [privileges, setPrivileges] = useState<string[]>([]);
   const [phone, setPhone] = useState<string | null>(null);
   const [active, setActive] = useState<CheckInFeature | null>(null);
+  const [activeDroneId, setActiveDroneId] = useState<number | null>(null);
+  const [activeMissionId, setActiveMissionId] = useState<number | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [mutation, setMutation] = useState<CheckInMutation | null>(
     null,
@@ -68,12 +73,18 @@ export const useCheckIns = (
   const lock = useRef(false);
   const revision = useRef(0);
 
+  const applyActive = useCallback((current: ActiveCheckIn | null) => {
+    setActive(current?.feature ?? null);
+    setActiveDroneId(current?.droneId ?? null);
+    setActiveMissionId(current?.missionId ?? null);
+  }, []);
+
   const reconcileActive = useCallback(async () => {
     const current = await fetchActiveCheckIn();
-    setActive(current);
+    applyActive(current);
     setUncertain(false);
     return current;
-  }, []);
+  }, [applyActive]);
 
   const refreshActive = useCallback(async () => {
     if (lock.current)
@@ -81,11 +92,11 @@ export const useCheckIns = (
     const requestRevision = revision.current;
     const current = await fetchActiveCheckIn();
     if (requestRevision === revision.current && !lock.current) {
-      setActive(current);
+      applyActive(current);
       setUncertain(false);
     }
-    return current;
-  }, []);
+    return current?.feature ?? null;
+  }, [applyActive]);
 
   useFocusEffect(
     useCallback(() => {
@@ -96,7 +107,7 @@ export const useCheckIns = (
       revision.current += 1;
       const activeRequest = fetchActiveCheckIn()
         .then((activeCheckIn) => {
-          if (current) setActive(activeCheckIn);
+          if (current) applyActive(activeCheckIn);
         })
         .catch((caught) => {
           if (current) setError(mapCheckInErrorToMessage(caught, "load"));
@@ -124,7 +135,7 @@ export const useCheckIns = (
         current = false;
         revision.current += 1;
       };
-    }, []),
+    }, [applyActive]),
   );
 
   const invalidatePreview = useCallback(() => {
@@ -210,6 +221,11 @@ export const useCheckIns = (
         setMutation("create");
         const created = await createCheckIn(response.checkin_token);
         setActive(created);
+        // Create response has no drone/mission; take them from the previewed values.
+        setActiveDroneId(request.drone_id);
+        setActiveMissionId(
+          "mission_id" in request ? request.mission_id : null,
+        );
         onChanged();
       } catch (caught) {
         if (createStarted && isAmbiguousCreateFailure(caught)) {
@@ -256,7 +272,7 @@ export const useCheckIns = (
     setMutation("end");
     try {
       await endCheckIn();
-      setActive(null);
+      applyActive(null);
       onChanged();
     } catch (caught) {
       if (
@@ -282,10 +298,12 @@ export const useCheckIns = (
       lock.current = false;
       setMutation(null);
     }
-  }, [active, onChanged, reconcileActive, uncertain]);
+  }, [active, applyActive, onChanged, reconcileActive, uncertain]);
 
   return {
     active,
+    activeDroneId,
+    activeMissionId,
     create,
     drones,
     error,

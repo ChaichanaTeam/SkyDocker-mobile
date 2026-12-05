@@ -7,9 +7,9 @@ import type { BoundingBox } from "@app/api/types/geoZone";
 import {
   CHECK_IN_MAP_DEBOUNCE_MS,
   CHECK_IN_MAP_REFRESH_MS,
-  CHECK_IN_STATUS_CONFIG,
 } from "@features/tracking/constants/checkIn";
 import { mapCheckInErrorToMessage } from "@features/tracking/mappers/checkInErrorMapper";
+import { isCheckInVisible, toCheckInMapMarker } from "@features/tracking/mappers/checkInMapMarker";
 import type { CheckInMapMarker } from "@features/tracking/types/checkInMap";
 
 const isForeground = (state: AppStateStatus | null) => state !== "background" && state !== "inactive";
@@ -19,7 +19,6 @@ export const useCheckInMap = () => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const viewport = useRef<{ box: BoundingBox; center: { lon: number; lat: number } } | null>(null);
-  const country = useRef<string | null>(null);
   const focused = useRef(false);
   const appState = useRef(AppState.currentState);
   const generation = useRef(0);
@@ -41,29 +40,16 @@ export const useCheckInMap = () => {
     void resolveCountry(currentViewport.center.lon, currentViewport.center.lat)
       .then(tag => {
         if (generation.current !== requestGeneration) return null;
-        if (country.current !== tag) {
-          country.current = tag;
-          setMarkers([]);
-        }
         return fetchCheckIns(currentViewport.box, tag);
       })
       .then(collection => {
         if (generation.current !== requestGeneration || !collection) return;
-        setMarkers(collection.features
-          .filter(feature => CHECK_IN_STATUS_CONFIG[feature.properties.status].visible)
-          .map((feature) => {
-            const [longitude, latitude] = feature.geometry.coordinates;
-            return {
-              key: String(feature.properties.id),
-              coordinate: { longitude, latitude },
-              properties: feature.properties,
-            };
-          }));
+        setMarkers(collection.features.filter(isCheckInVisible).map(toCheckInMapMarker));
         setError(null);
       })
       .catch((caughtError: unknown) => {
+        // Keep the last known markers: a failed background refresh must not blank the map.
         if (generation.current === requestGeneration) {
-          setMarkers([]);
           setError(mapCheckInErrorToMessage(caughtError, "load"));
         }
       })
