@@ -3,8 +3,6 @@ import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
-import { PasswordRequirementList } from "@/components/ui/auth/signup/PasswordScreen/features/PasswordRequirementsList";
-import { isPasswordValid } from "@/validators/password.schema";
 import { signIn } from "@app/api/services/auth.service";
 import { isApiError } from "@app/api/types/apiError";
 import { colors } from "@/theme";
@@ -23,24 +21,21 @@ export const SignInScreen = () => {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const submitting = useRef(false);
-  const passwordValid = isPasswordValid(password);
   const EyeIcon = icons.Eye;
   const EyeOffIcon = icons.EyeOff;
 
   const handleSignIn = async () => {
     if (submitting.current) return;
-    setHasSubmitted(true);
     setFormError(null);
     const validationError = getEmailValidationError(email);
     setEmailError(validationError);
-    if (!passwordValid) {
-      setFormError("Enter a password that meets all requirements");
+    if (!password) {
+      setFormError("Enter your password");
     }
-    if (validationError || !passwordValid) return;
+    if (validationError || !password) return;
 
     submitting.current = true;
     setIsSigningIn(true);
@@ -69,7 +64,7 @@ export const SignInScreen = () => {
       </TextField>
 
       <View style={[styles.inputWrapper, { maxWidth: "100%" }]}>
-        <View style={[styles.container, { width: "100%" }, emailError && styles.containerInvalid]}>
+        <View style={[styles.container, styles.fullWidth, emailError && styles.containerInvalid]}>
           <TextField style={styles.label} variant="label">
             Email
           </TextField>
@@ -99,10 +94,7 @@ export const SignInScreen = () => {
       </View>
 
       <View style={[styles.inputWrapper, { marginTop: 20, maxWidth: "100%" }]}>
-        <View style={[styles.container, { width: "100%" },
-          (hasSubmitted || password.length > 0) &&
-            (passwordValid ? styles.containerValid : styles.containerInvalid),
-        ]}>
+        <View style={[styles.container, styles.fullWidth]}>
           <TextField style={styles.label} variant="label">Password</TextField>
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16 }}>
             <InputField
@@ -134,9 +126,6 @@ export const SignInScreen = () => {
           <TextField style={styles.forgotPasswordText}>Forgot the password</TextField>
         </Button>
       </Link>
-      {password.length > 0 && !passwordValid && (
-        <PasswordRequirementList password={password} style={{ maxWidth: "100%" }} />
-      )}
       {formError && <TextField style={styles.errorText} variant="error">{formError}</TextField>}
 
       <Button

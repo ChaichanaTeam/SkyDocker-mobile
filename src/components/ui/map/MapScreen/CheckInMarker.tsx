@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Marker, type MapMarker } from "react-native-maps";
+import { Marker } from "react-native-maps";
 
 import { DroneIcon } from "@assets/icons";
 import { styles } from "@components/ui/map/MapScreen/styles/CheckInMarker.styles";
@@ -9,25 +9,34 @@ import type { CheckInMarkerProps } from "./types/CheckInMarker";
 
 export const CheckInMarker = ({
   checkIn,
+  onPress,
 }: CheckInMarkerProps): React.JSX.Element => {
-  const markerRef = useRef<MapMarker>(null);
   const { backgroundColor, iconColor, label } =
     CHECK_IN_STATUS_CONFIG[checkIn.properties.status];
-  const redraw = useCallback(() => markerRef.current?.redraw(), []);
+  const [isLaidOut, setIsLaidOut] = useState(false);
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(redraw);
+    if (!isLaidOut) return;
+    setTracksViewChanges(true);
+    const frame = requestAnimationFrame(() => setTracksViewChanges(false));
     return () => cancelAnimationFrame(frame);
-  }, [backgroundColor, iconColor, redraw]);
+  }, [backgroundColor, iconColor, isLaidOut]);
+
+  const handlePress = () => onPress?.(checkIn);
+  const handleLayout = () => setIsLaidOut(true);
 
   return (
     <Marker
       accessibilityLabel={`Drone check-in: ${label}`}
       coordinate={checkIn.coordinate}
-      ref={markerRef}
-      tracksViewChanges={false}
+      onPress={onPress ? handlePress : undefined}
+      tracksViewChanges={tracksViewChanges}
     >
-      <View onLayout={redraw} style={[styles.pin, { backgroundColor }]}>
+      <View
+        onLayout={handleLayout}
+        style={[styles.pin, { backgroundColor }]}
+      >
         <DroneIcon color={iconColor} height={24} width={25} />
       </View>
     </Marker>

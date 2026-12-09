@@ -18,6 +18,7 @@ import type {
   MissionOption,
 } from "@features/tracking/types/checkIn";
 import {
+  parseActiveCheckIn,
   parseCheckInCollection,
   parseCheckInFeature,
   parseCountry,
@@ -102,7 +103,7 @@ export const fetchActiveCheckIn = async (): Promise<CheckInFeature | null> => {
     return await apiRequest(
       PILOTS_CONFIG.ACTIVE_CHECK_IN(),
       { method: "GET" },
-      parseCheckInFeature,
+      parseActiveCheckIn,
     );
   } catch (error) {
     if (isApiError(error) && error.kind === "http" && error.status === 404)

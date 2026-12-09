@@ -1,6 +1,15 @@
 export const createEmptyOtpCode = (length: number) =>
   Array.from({ length }, () => "");
 
+export const stripPreviousOtpChar = (previous: string, value: string) =>
+  !previous || value.length < 2
+    ? value
+    : value.startsWith(previous)
+      ? value.slice(previous.length)
+      : value.endsWith(previous)
+        ? value.slice(0, -previous.length)
+        : value;
+
 export const normalizeOtpInput = (value: string) =>
   value.replace(/[^a-zA-Z0-9]/g, "").split("");
 

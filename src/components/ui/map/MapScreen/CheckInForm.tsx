@@ -42,7 +42,9 @@ export const CheckInForm = ({
     submitForm,
     toggleDropdown,
     updateField,
-  } = useCheckInForm({ onSubmit: checkIns.create, onChange: handleDraftChange, drones: checkIns.drones, privileges: checkIns.privileges });
+  } = useCheckInForm({ onSubmit: checkIns.create, onChange: handleDraftChange, drones: checkIns.drones, missions: checkIns.missions, privileges: checkIns.privileges });
+  const isMissionLocked = formValues.mission !== "";
+  const selectedDrone = checkIns.drones.find(drone => String(drone.id) === formValues.drone);
   const titleColor =
     appearance === "light" ? colors.checkInLightText : colors.text2;
   const requiredDataError = !checkIns.loading && !checkIns.phone
@@ -76,9 +78,23 @@ export const CheckInForm = ({
   useEffect(() => {
     if (!onDraftRangeChange) return;
     const range = Number(formValues.range);
-    onDraftRangeChange(Number.isFinite(range) && range > 0 ? range : null);
-    return () => onDraftRangeChange(null);
-  }, [formValues.range, onDraftRangeChange]);
+    onDraftRangeChange(Number.isFinite(range) && range > 0 ? range : selectedDrone?.maxRangeM ?? null);
+  }, [formValues.range, onDraftRangeChange, selectedDrone]);
+  const droneOptions = [
+    ...checkIns.drones.map((drone) => ({ label: drone.label, value: String(drone.id) })),
+    { label: "Custom", value: "custom" },
+  ];
+  const missionOptions = [
+    { label: "No mission — enter flight details", value: "" },
+    ...checkIns.missions
+      .filter(
+        (mission) =>
+          !formValues.drone ||
+          mission.droneId === null ||
+          mission.droneId === Number(formValues.drone),
+      )
+      .map((mission) => ({ label: mission.label, value: String(mission.id) })),
+  ];
 
   return (
     <View
@@ -119,9 +135,10 @@ export const CheckInForm = ({
       >
         {CHECK_IN_DROPDOWNS.map((field) => (
           <CheckInDropdown
-            field={{ ...field, options: field.key === 'drone'
-              ? [...checkIns.drones.map(drone => ({ label: drone.label, value: String(drone.id) })), { label: 'Custom', value: 'custom' }]
-              : [{ label: 'No mission — enter flight details', value: '' }, ...checkIns.missions.filter(mission => mission.droneId === Number(formValues.drone)).map(mission => ({ label: mission.label, value: String(mission.id) }))] }}
+            field={{
+              ...field,
+              options: field.key === "drone" ? droneOptions : missionOptions,
+            }}
             appearance={appearance}
             isCompact={isCompactLayout}
             isOpen={activeDropdown === field.key}
@@ -151,6 +168,7 @@ export const CheckInForm = ({
               <CheckInDropdown
                 field={{ ...CHECK_IN_CATEGORY_DROPDOWN, options: checkIns.privileges.map(privilege => ({ label: privilege.toUpperCase(), value: privilege })) }}
                 appearance={appearance}
+                disabled={isMissionLocked}
                 isCompact={isCompactLayout}
                 isOpen={activeDropdown === field.key}
                 onPress={() => toggleDropdown("category")}
@@ -160,7 +178,7 @@ export const CheckInForm = ({
             ) : (
               <CheckInTextField
                 appearance={appearance}
-                editable={field.key !== "weight" || formValues.drone === "custom"}
+                editable={field.key === "weight" ? formValues.drone === "custom" : !isMissionLocked}
                 field={field}
                 isCompact={isCompactLayout}
                 onChangeText={updateField(field.key)}

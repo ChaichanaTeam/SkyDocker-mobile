@@ -74,10 +74,7 @@ export const buildPreviewRequest = (
   const droneId = bounded(values.drone, MIN_ENTITY_ID, MAX_ENTITY_ID, "Drone");
   const selectedDrone = drones.find((drone) => drone.id === droneId);
   if (!selectedDrone) throw new Error("Select one of your drones.");
-  const base = {
-    country_tag: countryTag,
-    home_point: { lon: point.longitude, lat: point.latitude },
-  };
+  const base = { country_tag: countryTag };
   if (values.mission) {
     const missionId = bounded(
       values.mission,
@@ -97,6 +94,7 @@ export const buildPreviewRequest = (
   return {
     ...base,
     drone_id: droneId,
+    home_point: { lon: point.longitude, lat: point.latitude },
     category,
     height: bounded(
       values.height,
@@ -216,7 +214,21 @@ export const parseMissions = (value: unknown): MissionOption[] => {
       typeof properties.name === "string" && properties.name.trim()
         ? properties.name
         : `Mission ${properties.id}`;
-    return { id: missionId, droneId, label };
+    return {
+      id: missionId,
+      droneId,
+      label,
+      category:
+        typeof properties.flying_privilege === "string"
+          ? properties.flying_privilege
+          : undefined,
+      height: typeof properties.height === "number" ? properties.height : undefined,
+      range: typeof properties.range === "number" ? properties.range : undefined,
+      duration:
+        typeof properties.time === "number"
+          ? Math.round(properties.time / 60)
+          : undefined,
+    };
   });
 };
 export const parsePreview = (value: unknown): CheckInPreview =>
@@ -284,6 +296,18 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     },
   };
 };
+export const parseActiveCheckIn = (value: unknown): CheckInFeature =>
+  record(value) && record(value.properties)
+    ? parseCheckInFeature({
+        ...value,
+        properties: {
+          country: "",
+          contact: "",
+          ...value.properties,
+          start_at: value.properties.start_at ?? value.properties.starts_at,
+        },
+      })
+    : invalid();
 export const parseCheckInCollection = (value: unknown): CheckInCollection => {
   if (
     !record(value) ||
