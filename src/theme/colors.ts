@@ -39,6 +39,8 @@ export const colors = {
   checkInRangeStroke: "#FFD400",
   checkInRangeFill: "#1B23401F",
   checkInSelectedRangeFill: "#2F80ED1F",
+  checkInInfoAccent: "#A57CF2",
+  checkInInfoMuted: "#6B6B6B",
 
   //temp colors
   backgroundWhite: "#FFFFFF",

@@ -51,6 +51,7 @@ export const DroneInfoSheet = ({
   onWikiPress,
   onProfilePress,
   onDraftRangeChange,
+  onShowActiveCheckIn,
 }: DroneInfoSheetProps) => {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -151,6 +152,15 @@ export const DroneInfoSheet = ({
     snapTo("expanded");
   }, [openCheckInToken, snapTo]);
 
+  const hasActiveCheckIn = checkIns.active !== null;
+  useEffect(() => {
+    // Form open and a check-in appears (just created or loaded): show its popup instead.
+    if (showCheckIn && hasActiveCheckIn) {
+      setShowCheckIn(false);
+      onShowActiveCheckIn();
+    }
+  }, [hasActiveCheckIn, onShowActiveCheckIn, showCheckIn]);
+
   useEffect(() => {
     if (previousCollapsedY.current !== collapsedY) {
       previousCollapsedY.current = collapsedY;
@@ -220,6 +230,10 @@ export const DroneInfoSheet = ({
       label: "Check in",
       onPress: () => {
         onCheckInPress();
+        if (checkIns.active) {
+          onShowActiveCheckIn();
+          return;
+        }
         setCheckInContentHeight(0);
         setShowCheckIn(true);
       },

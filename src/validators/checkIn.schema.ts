@@ -7,6 +7,7 @@ import type {
   CustomDroneCreateRequest,
 } from "@app/api/types/checkIn";
 import type {
+  ActiveCheckIn,
   CheckInDraftValues,
   DroneOption,
   MissionOption,
@@ -24,6 +25,7 @@ import {
 } from "./constants/checkIn";
 import type {
   CheckInPoint,
+  ParsedPointFeature,
   PilotContact,
   ReceivedCheckInPreview,
 } from "./types/checkIn";
@@ -74,7 +76,10 @@ export const buildPreviewRequest = (
   const droneId = bounded(values.drone, MIN_ENTITY_ID, MAX_ENTITY_ID, "Drone");
   const selectedDrone = drones.find((drone) => drone.id === droneId);
   if (!selectedDrone) throw new Error("Select one of your drones.");
-  const base = { country_tag: countryTag };
+  const base = {
+    country_tag: countryTag,
+    home_point: { lon: point.longitude, lat: point.latitude },
+  };
   if (values.mission) {
     const missionId = bounded(
       values.mission,
@@ -94,7 +99,6 @@ export const buildPreviewRequest = (
   return {
     ...base,
     drone_id: droneId,
-    home_point: { lon: point.longitude, lat: point.latitude },
     category,
     height: bounded(
       values.height,
@@ -214,21 +218,7 @@ export const parseMissions = (value: unknown): MissionOption[] => {
       typeof properties.name === "string" && properties.name.trim()
         ? properties.name
         : `Mission ${properties.id}`;
-    return {
-      id: missionId,
-      droneId,
-      label,
-      category:
-        typeof properties.flying_privilege === "string"
-          ? properties.flying_privilege
-          : undefined,
-      height: typeof properties.height === "number" ? properties.height : undefined,
-      range: typeof properties.range === "number" ? properties.range : undefined,
-      duration:
-        typeof properties.time === "number"
-          ? Math.round(properties.time / 60)
-          : undefined,
-    };
+    return { id: missionId, droneId, label };
   });
 };
 export const parsePreview = (value: unknown): CheckInPreview =>
@@ -245,7 +235,7 @@ export const previewIsValid = (
   now <
   preview.receivedAt + preview.expires_in * 1000 - PREVIEW_EXPIRY_MARGIN_MS;
 
-export const parseCheckInFeature = (value: unknown): CheckInFeature => {
+const parsePoint = (value: unknown): ParsedPointFeature => {
   if (
     !record(value) ||
     value.type !== "Feature" ||
@@ -260,7 +250,14 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     !record(value.properties)
   )
     return invalid();
-  const p = value.properties;
+  return [
+    [value.geometry.coordinates[0], value.geometry.coordinates[1]],
+    value.properties,
+  ];
+};
+
+export const parseCheckInFeature = (value: unknown): CheckInFeature => {
+  const [coordinates, p] = parsePoint(value);
   if (
     !id(p.id) ||
     !tag(p.country_tag) ||
@@ -276,13 +273,7 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     return invalid();
   return {
     type: "Feature",
-    geometry: {
-      type: "Point",
-      coordinates: [
-        value.geometry.coordinates[0],
-        value.geometry.coordinates[1],
-      ],
-    },
+    geometry: { type: "Point", coordinates },
     properties: {
       id: p.id,
       country_tag: p.country_tag,
@@ -296,18 +287,42 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     },
   };
 };
-export const parseActiveCheckIn = (value: unknown): CheckInFeature =>
-  record(value) && record(value.properties)
-    ? parseCheckInFeature({
-        ...value,
-        properties: {
-          country: "",
-          contact: "",
-          ...value.properties,
-          start_at: value.properties.start_at ?? value.properties.starts_at,
-        },
-      })
-    : invalid();
+// GET /pilots/me/check-ins/active returns the pilot shape: drone_id/mission_id/starts_at, no contact/country.
+export const parseActiveCheckIn = (value: unknown): ActiveCheckIn => {
+  const [coordinates, p] = parsePoint(value);
+  if (
+    !id(p.id) ||
+    !id(p.drone_id) ||
+    !(p.mission_id === null || p.mission_id === undefined || id(p.mission_id)) ||
+    !tag(p.country_tag) ||
+    typeof p.status !== "string" ||
+    typeof p.range !== "number" ||
+    typeof p.height !== "number" ||
+    typeof p.time !== "number" ||
+    typeof p.starts_at !== "string" ||
+    !Number.isFinite(Date.parse(p.starts_at))
+  )
+    return invalid();
+  return {
+    droneId: p.drone_id,
+    missionId: id(p.mission_id) ? p.mission_id : null,
+    feature: {
+      type: "Feature",
+      geometry: { type: "Point", coordinates },
+      properties: {
+        id: p.id,
+        country_tag: p.country_tag,
+        country: p.country_tag,
+        status: checkInStatus(p.status) ? p.status : "unknown",
+        contact: "",
+        range: p.range,
+        height: p.height,
+        time: p.time,
+        start_at: p.starts_at,
+      },
+    },
+  };
+};
 export const parseCheckInCollection = (value: unknown): CheckInCollection => {
   if (
     !record(value) ||
