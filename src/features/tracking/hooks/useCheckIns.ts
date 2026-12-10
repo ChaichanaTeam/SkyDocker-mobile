@@ -72,6 +72,7 @@ export const useCheckIns = (
   );
   const lock = useRef(false);
   const revision = useRef(0);
+  const loadGeneration = useRef(0);
 
   const applyActive = useCallback((current: ActiveCheckIn | null) => {
     setActive(current?.feature ?? null);
@@ -98,44 +99,50 @@ export const useCheckIns = (
     return current?.feature ?? null;
   }, [applyActive]);
 
+  const reload = useCallback(() => {
+    if (lock.current) return;
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+    setLoading(true);
+    setError(null);
+    revision.current += 1;
+    const activeRequest = fetchActiveCheckIn()
+      .then((activeCheckIn) => {
+        if (isCurrent()) applyActive(activeCheckIn);
+      })
+      .catch((caught) => {
+        if (isCurrent()) setError(mapCheckInErrorToMessage(caught, "load"));
+      });
+    const pilotRequest = Promise.all([
+      fetchPilot(),
+      fetchDrones(),
+      fetchMissions(),
+      fetchPrivileges(),
+    ])
+      .then(([pilot, ownDrones, ownMissions, ownPrivileges]) => {
+        if (!isCurrent()) return;
+        setPhone(pilot.phone_number);
+        setDrones(ownDrones);
+        setMissions(ownMissions);
+        setPrivileges([...new Set(ownPrivileges)]);
+      })
+      .catch((caught) => {
+        if (isCurrent()) setError(mapCheckInErrorToMessage(caught, "load"));
+      });
+    void Promise.all([activeRequest, pilotRequest]).then(() => {
+      if (isCurrent()) setLoading(false);
+    });
+  }, [applyActive]);
+
   useFocusEffect(
     useCallback(() => {
-      let current = true;
-      setLoading(true);
-      setError(null);
       customDrone.current = null;
-      revision.current += 1;
-      const activeRequest = fetchActiveCheckIn()
-        .then((activeCheckIn) => {
-          if (current) applyActive(activeCheckIn);
-        })
-        .catch((caught) => {
-          if (current) setError(mapCheckInErrorToMessage(caught, "load"));
-        });
-      const pilotRequest = Promise.all([
-        fetchPilot(),
-        fetchDrones(),
-        fetchMissions(),
-        fetchPrivileges(),
-      ])
-        .then(([pilot, ownDrones, ownMissions, ownPrivileges]) => {
-          if (!current) return;
-          setPhone(pilot.phone_number);
-          setDrones(ownDrones);
-          setMissions(ownMissions);
-          setPrivileges([...new Set(ownPrivileges)]);
-        })
-        .catch((caught) => {
-          if (current) setError(mapCheckInErrorToMessage(caught, "load"));
-        });
-      void Promise.all([activeRequest, pilotRequest]).then(() => {
-        if (current) setLoading(false);
-      });
+      reload();
       return () => {
-        current = false;
+        loadGeneration.current += 1;
         revision.current += 1;
       };
-    }, [applyActive]),
+    }, [reload]),
   );
 
   const invalidatePreview = useCallback(() => {
@@ -315,6 +322,7 @@ export const useCheckIns = (
     phone,
     privileges,
     refreshActive,
+    reload,
     uncertain,
   };
 };

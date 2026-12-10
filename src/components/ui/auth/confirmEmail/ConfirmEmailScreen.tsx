@@ -7,6 +7,7 @@ import {
   getNextOtpIndex,
   getPreviousOtpIndex,
   isOtpCodeComplete,
+  stripPreviousOtpChar,
 } from "@/components/ui/auth/confirmEmail/otpCode";
 import { styles } from "@/components/ui/auth/confirmEmail/styles/ConfirmEmailScreen.styles";
 import type { ConfirmEmailScreenProps } from "@/components/ui/auth/confirmEmail/types";
@@ -51,11 +52,12 @@ export const ConfirmEmailScreen = ({
   };
 
   const handleCodeChange = (index: number, value: string) => {
-    const nextCode = applyOtpInput(codeRef.current, index, value);
+    const input = stripPreviousOtpChar(codeRef.current[index], value);
+    const nextCode = applyOtpInput(codeRef.current, index, input);
 
     updateCode(nextCode);
 
-    const nextIndex = getNextOtpIndex(index, value, CODE_LENGTH);
+    const nextIndex = getNextOtpIndex(index, input, CODE_LENGTH);
 
     if (nextIndex !== index) {
       focusInput(nextIndex);
@@ -70,10 +72,14 @@ export const ConfirmEmailScreen = ({
       return;
     }
 
-    const previousIndex = getPreviousOtpIndex(index);
-    const clearIndex = codeRef.current[index] === "" ? previousIndex : index;
+    if (codeRef.current[index] !== "") {
+      updateCode(applyOtpInput(codeRef.current, index, ""));
+      return;
+    }
 
-    updateCode(applyOtpInput(codeRef.current, clearIndex, ""));
+    const previousIndex = getPreviousOtpIndex(index);
+
+    updateCode(applyOtpInput(codeRef.current, previousIndex, ""));
 
     if (previousIndex !== index) {
       focusInput(previousIndex);
@@ -134,6 +140,7 @@ export const ConfirmEmailScreen = ({
               keyboardType="default"
               selectTextOnFocus={false}
               textContentType="oneTimeCode"
+              autoComplete="one-time-code"
               testID={`confirm-email-code-input-${index}`}
             />
           ))}

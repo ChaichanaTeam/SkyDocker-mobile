@@ -14,6 +14,10 @@ export type MissionOption = {
   id: number;
   droneId: number | null;
   label: string;
+  category?: string;
+  height?: number;
+  range?: number;
+  duration?: number;
 };
 export type DroneOption = {
   id: number;
@@ -48,5 +52,6 @@ export type CheckInSession = {
   phone: string | null;
   privileges: string[];
   refreshActive: () => Promise<CheckInFeature | null>;
+  reload: () => void;
   uncertain: boolean;
 };

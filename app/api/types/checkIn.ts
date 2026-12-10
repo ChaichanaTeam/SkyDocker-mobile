@@ -3,9 +3,9 @@ import type { CHECK_IN_STATUSES } from "@app/api/constants/checkIn";
 export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
 type CheckInPreviewBase = {
   country_tag: string;
-  home_point: { lon: number; lat: number };
 };
 type CheckInFlightProperties = {
+  home_point: { lon: number; lat: number };
   category: string;
   height: number;
   range: number;

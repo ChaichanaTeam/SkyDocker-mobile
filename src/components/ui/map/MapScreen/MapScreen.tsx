@@ -102,6 +102,7 @@ export const MapScreen = () => {
     refresh: refreshCheckIns,
   } = useCheckInMap();
   const checkInSession = useCheckIns(getFreshCoordinates, refreshCheckIns);
+  const { reload: reloadCheckInSession } = checkInSession;
 
   const userRegion = useMemo(
     () => (userCoordinates ? toUserRegion(userCoordinates) : null),
@@ -225,12 +226,18 @@ export const MapScreen = () => {
     openDroneSheet();
   }, [closeProfileSheet, openDroneSheet]);
 
-  const openCheckInFromProfile = useCallback((): void => {
+  const handleCheckInPress = useCallback((): void => {
     setZonesAtTap([]);
+    reloadCheckInSession();
+    refreshCheckIns();
+  }, [refreshCheckIns, reloadCheckInSession]);
+
+  const openCheckInFromProfile = useCallback((): void => {
+    handleCheckInPress();
     closeProfileSheet();
     setCheckInOpenToken((token) => token + 1);
     openDroneSheet();
-  }, [closeProfileSheet, openDroneSheet]);
+  }, [closeProfileSheet, handleCheckInPress, openDroneSheet]);
 
   const closeGeoZoneInfoSheet = useCallback((): void => {
     setZonesAtTap([]);
@@ -255,6 +262,9 @@ export const MapScreen = () => {
     onOpen: clearOverlaysForCheckIn,
     onClose: openDroneSheet,
   });
+  const selectedMarker = isOwnCheckInSelected
+    ? undefined
+    : checkIns.find((marker) => marker.properties.id === selectedCheckInId);
 
   const handleNoticeAction = useCallback((): void => {
     if (error?.reason === "permission-denied" && !permission.canAskAgain) {
@@ -322,12 +332,23 @@ export const MapScreen = () => {
             />
           ))}
 
+          {selectedMarker ? (
+            <Circle
+              center={selectedMarker.coordinate}
+              fillColor={colors.checkInSelectedRangeFill}
+              radius={selectedMarker.properties.range}
+              strokeColor={colors.checkInRangeStroke}
+              strokeWidth={2}
+              zIndex={zones.size + 1}
+            />
+          ) : null}
+
           {rangeCircle ? (
             <Circle
               center={rangeCircle.center}
-              fillColor="rgba(27, 35, 64, 0.12)"
+              fillColor={colors.checkInRangeFill}
               radius={rangeCircle.radius}
-              strokeColor="#1B2340"
+              strokeColor={colors.checkInRangeStroke}
               strokeWidth={3}
               zIndex={zones.size + 1}
             />
@@ -414,7 +435,7 @@ export const MapScreen = () => {
         isMutationPending={checkInSession.mutation !== null}
         checkIns={checkInSession}
         onClose={closeDroneSheet}
-        onCheckInPress={() => setZonesAtTap([])}
+        onCheckInPress={handleCheckInPress}
         onProfilePress={openProfileSheet}
         onWikiPress={() => {}}
         onShowActiveCheckIn={showActiveCheckIn}
