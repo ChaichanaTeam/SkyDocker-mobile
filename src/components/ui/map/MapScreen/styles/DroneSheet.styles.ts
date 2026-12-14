@@ -118,6 +118,7 @@ export const droneStyles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 12,
     marginTop: 6,
+    maxHeight: 220,
     overflow: "hidden",
   },
   option: {

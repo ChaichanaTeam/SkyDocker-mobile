@@ -4,6 +4,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -99,13 +100,15 @@ export const CheckInSheet = ({
                 <View style={styles.handle} />
               </View>
             </GestureDetector>
-            <CheckInForm
-              appearance={appearance}
-              isCompactLayout={isCompactLayout}
-              isVisible={isVisible}
-              isMutationPending={isMutationPending}
-              checkIns={checkIns}
-            />
+            <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+              <CheckInForm
+                appearance={appearance}
+                isCompactLayout={isCompactLayout}
+                isVisible={isVisible}
+                isMutationPending={isMutationPending}
+                checkIns={checkIns}
+              />
+            </ScrollView>
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>

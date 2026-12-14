@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import { droneStyles as styles } from "@components/ui/map/MapScreen/styles/DroneSheet.styles";
@@ -43,7 +43,11 @@ export const DroneSelect = <T extends string | number>({
       </Pressable>
 
       {open && !disabled && (
-        <View style={styles.options}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          style={styles.options}
+        >
           {options.map((option) => (
             <Pressable
               key={option.value}
@@ -56,7 +60,7 @@ export const DroneSelect = <T extends string | number>({
               <TextField style={styles.selectText}>{option.title}</TextField>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       )}
     </View>
   );

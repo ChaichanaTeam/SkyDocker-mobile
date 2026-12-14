@@ -83,7 +83,7 @@ export const CheckInDropdown = ({
             },
           ]}
         >
-          <ScrollView nestedScrollEnabled>
+          <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
             {field.options.map((option) => (
               <TouchableOpacity
                 accessibilityRole="button"
