@@ -138,6 +138,15 @@ export const useCheckIns = (
     }, [applyActive]),
   );
 
+  // The fleet is edited in the profile sheet, which never blurs the map screen.
+  const refreshDrones = useCallback(async () => {
+    try {
+      setDrones(await fetchDrones());
+    } catch (caught) {
+      setError(mapCheckInErrorToMessage(caught, "load"));
+    }
+  }, []);
+
   const invalidatePreview = useCallback(() => {
     revision.current += 1;
   }, []);
@@ -315,6 +324,7 @@ export const useCheckIns = (
     phone,
     privileges,
     refreshActive,
+    refreshDrones,
     uncertain,
   };
 };

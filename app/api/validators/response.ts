@@ -6,7 +6,9 @@ import type {
 } from "@app/api/types/auth";
 import type { CountryAtPoint, GeoZoneCollection } from "@app/api/types/geoZone";
 import type {
+  DroneModel,
   PilotDocument,
+  PilotDrone,
   PilotProfile,
   VerificationDocument,
   VerificationPreviewResponse,
@@ -82,6 +84,44 @@ const verificationRequestSchema = z.object({
   first_name: z.string(),
   last_name: z.string(),
 });
+const droneCategorySchema = z.enum([
+  "unknown",
+  "pb",
+  "c0",
+  "c1",
+  "c2",
+  "c3",
+  "c4",
+  "c5",
+  "c6",
+]);
+const operationalCategorySchema = z.enum([
+  "unknown",
+  "open",
+  "specific",
+  "certified",
+]);
+const droneModelSchema = z.object({
+  id: z.number(),
+  manufacturer: z.string(),
+  model_name: z.string(),
+  is_model_verified: z.boolean(),
+  category: operationalCategorySchema,
+  speed: z.number(),
+  mtom: z.number(),
+  max_height: z.number(),
+  max_range: z.number(),
+  photo_url: z.string(),
+});
+const pilotDroneSchema = z.object({
+  id: z.number(),
+  serial_number: z.string(),
+  category: droneCategorySchema,
+  is_drone_modified: z.boolean(),
+  mtom_override: z.number().nullish().transform((v) => v ?? null),
+  flight_time: z.number().nullish().transform((v) => v ?? null),
+  model: droneModelSchema,
+});
 
 export const parseOtpResponse = (
   value: unknown,
@@ -130,3 +170,14 @@ export const parseVerificationPreview = (
 
 export const parseVerificationRequest = (value: unknown): VerificationRequest =>
   verificationRequestSchema.parse(value);
+
+export const parseDroneModels = (value: unknown): DroneModel[] =>
+  z.array(droneModelSchema).parse(value);
+
+export const parsePilotDrones = (value: unknown): PilotDrone[] =>
+  z.array(pilotDroneSchema).parse(value);
+
+export const parsePilotDrone = (value: unknown): PilotDrone =>
+  pilotDroneSchema.parse(value);
+
+export const parseEmpty = (): void => undefined;

@@ -164,6 +164,7 @@ const droneSchema = z.object({
     mtom: z.number().positive(),
     max_height: z.number().min(CHECK_IN_LIMITS.height.min),
     max_range: z.number().min(CHECK_IN_LIMITS.range.min),
+    photo_url: z.string(),
   }),
   mtom_override: z.number().positive().nullable(),
 });
@@ -175,6 +176,7 @@ export const parseDrone = (item: unknown): DroneOption => {
     weightG: parsed.mtom_override ?? parsed.model.mtom,
     maxHeightM: parsed.model.max_height,
     maxRangeM: parsed.model.max_range,
+    photoUrl: parsed.model.photo_url,
   };
 };
 export const parseDrones = (value: unknown): DroneOption[] => {

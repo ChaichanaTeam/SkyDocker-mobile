@@ -28,9 +28,13 @@ const responseError = ({ body, status }: HttpResult): ApiError => {
     typeof body === "object" && body !== null && "detail" in body
       ? body.detail
       : undefined;
+  const message =
+    typeof detail === "object" && detail !== null && "msg" in detail
+      ? detail.msg
+      : detail;
   return fail(
     "http",
-    typeof detail === "string" ? detail : "Something go wrong",
+    typeof message === "string" ? message : "Something go wrong",
     status,
     Array.isArray(detail) ? detail : undefined,
   );
@@ -82,14 +86,11 @@ const send = async (
     });
     let body: unknown;
     try {
-      body = await response.json();
+      body = response.status === 204 ? null : await response.json();
     } catch {
       if (controller.signal.aborted) throw abortError();
       if (response.ok)
-        throw fail(
-          "invalid-response",
-          "Server returned an invalid response.",
-        );
+        throw fail("invalid-response", "Server returned an invalid response.");
       body = null;
     }
     return { ok: response.ok, status: response.status, body };
@@ -109,7 +110,8 @@ const refreshAccessToken = async (
   failedToken: string | null,
 ): Promise<string> => {
   const current = await getAccessToken();
-  if (failedToken !== null && current && current !== failedToken) return current;
+  if (failedToken !== null && current && current !== failedToken)
+    return current;
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
@@ -187,11 +189,13 @@ export const apiRequest = async <T>(
       await clearTokens();
   }
   if (!response.ok) throw responseError(response);
-  if (response.status === 204)
-    throw fail("invalid-response", "Server returned an empty response.", 204);
   try {
     return parseResponse(response.body);
   } catch {
-    throw fail("invalid-response", "Server returned an invalid response.", response.status);
+    throw fail(
+      "invalid-response",
+      "Server returned an invalid response.",
+      response.status,
+    );
   }
 };
