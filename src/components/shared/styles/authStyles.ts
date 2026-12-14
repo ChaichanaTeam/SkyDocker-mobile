@@ -2,6 +2,9 @@ import { colors } from "@/theme";
 import { Platform, StyleSheet } from "react-native";
 
 export const authStyles = StyleSheet.create({
+  fullWidth: {
+    width: "100%",
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.backgroundMain,

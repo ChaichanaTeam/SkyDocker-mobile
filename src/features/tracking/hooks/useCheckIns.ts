@@ -58,20 +58,15 @@ export const useCheckIns = (
   const [phone, setPhone] = useState<string | null>(null);
   const [active, setActive] = useState<CheckInFeature | null>(null);
   const [activeDroneId, setActiveDroneId] = useState<number | null>(null);
-  const [activeMissionId, setActiveMissionId] = useState<number | null>(
-    null,
-  );
+  const [activeMissionId, setActiveMissionId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mutation, setMutation] = useState<CheckInMutation | null>(
-    null,
-  );
+  const [mutation, setMutation] = useState<CheckInMutation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
-  const customDrone = useRef<CachedCustomDrone | null>(
-    null,
-  );
+  const customDrone = useRef<CachedCustomDrone | null>(null);
   const lock = useRef(false);
   const revision = useRef(0);
+  const loadGeneration = useRef(0);
 
   const applyActive = useCallback((current: ActiveCheckIn | null) => {
     setActive(current?.feature ?? null);
@@ -98,44 +93,50 @@ export const useCheckIns = (
     return current?.feature ?? null;
   }, [applyActive]);
 
+  const reload = useCallback(() => {
+    if (lock.current) return;
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+    setLoading(true);
+    setError(null);
+    revision.current += 1;
+    const activeRequest = fetchActiveCheckIn()
+      .then((activeCheckIn) => {
+        if (isCurrent()) applyActive(activeCheckIn);
+      })
+      .catch((caught) => {
+        if (isCurrent()) setError(mapCheckInErrorToMessage(caught, "load"));
+      });
+    const pilotRequest = Promise.all([
+      fetchPilot(),
+      fetchDrones(),
+      fetchMissions(),
+      fetchPrivileges(),
+    ])
+      .then(([pilot, ownDrones, ownMissions, ownPrivileges]) => {
+        if (!isCurrent()) return;
+        setPhone(pilot.phone_number);
+        setDrones(ownDrones);
+        setMissions(ownMissions);
+        setPrivileges([...new Set(ownPrivileges)]);
+      })
+      .catch((caught) => {
+        if (isCurrent()) setError(mapCheckInErrorToMessage(caught, "load"));
+      });
+    void Promise.all([activeRequest, pilotRequest]).then(() => {
+      if (isCurrent()) setLoading(false);
+    });
+  }, [applyActive]);
+
   useFocusEffect(
     useCallback(() => {
-      let current = true;
-      setLoading(true);
-      setError(null);
       customDrone.current = null;
-      revision.current += 1;
-      const activeRequest = fetchActiveCheckIn()
-        .then((activeCheckIn) => {
-          if (current) applyActive(activeCheckIn);
-        })
-        .catch((caught) => {
-          if (current) setError(mapCheckInErrorToMessage(caught, "load"));
-        });
-      const pilotRequest = Promise.all([
-        fetchPilot(),
-        fetchDrones(),
-        fetchMissions(),
-        fetchPrivileges(),
-      ])
-        .then(([pilot, ownDrones, ownMissions, ownPrivileges]) => {
-          if (!current) return;
-          setPhone(pilot.phone_number);
-          setDrones(ownDrones);
-          setMissions(ownMissions);
-          setPrivileges([...new Set(ownPrivileges)]);
-        })
-        .catch((caught) => {
-          if (current) setError(mapCheckInErrorToMessage(caught, "load"));
-        });
-      void Promise.all([activeRequest, pilotRequest]).then(() => {
-        if (current) setLoading(false);
-      });
+      reload();
       return () => {
-        current = false;
+        loadGeneration.current += 1;
         revision.current += 1;
       };
-    }, [applyActive]),
+    }, [reload]),
   );
 
   // The fleet is edited in the profile sheet, which never blurs the map screen.
@@ -232,9 +233,7 @@ export const useCheckIns = (
         setActive(created);
         // Create response has no drone/mission; take them from the previewed values.
         setActiveDroneId(request.drone_id);
-        setActiveMissionId(
-          "mission_id" in request ? request.mission_id : null,
-        );
+        setActiveMissionId("mission_id" in request ? request.mission_id : null);
         onChanged();
       } catch (caught) {
         if (createStarted && isAmbiguousCreateFailure(caught)) {
@@ -252,7 +251,12 @@ export const useCheckIns = (
             "Creation status is uncertain. Check-in status will be checked before trying again.",
           );
         }
-        throw new Error(mapCheckInErrorToMessage(caught, createStarted ? "create" : "preview"));
+        throw new Error(
+          mapCheckInErrorToMessage(
+            caught,
+            createStarted ? "create" : "preview",
+          ),
+        );
       } finally {
         lock.current = false;
         setMutation(null);
@@ -325,6 +329,7 @@ export const useCheckIns = (
     privileges,
     refreshActive,
     refreshDrones,
+    reload,
     uncertain,
   };
 };

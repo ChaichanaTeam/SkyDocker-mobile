@@ -36,6 +36,9 @@ export const colors = {
   checkInFormAccent: "#536BBA",
   checkInLightText: "#3A4252",
   checkInLightPlaceholder: "#C9C3C3",
+  checkInRangeStroke: "#FFD400",
+  checkInRangeFill: "#1B23401F",
+  checkInSelectedRangeFill: "#2F80ED1F",
   checkInInfoAccent: "#A57CF2",
   checkInInfoMuted: "#6B6B6B",
 

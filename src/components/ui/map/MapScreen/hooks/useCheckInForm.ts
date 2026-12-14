@@ -13,6 +13,7 @@ export const useCheckInForm = ({
   onSubmit,
   onChange,
   drones,
+  missions,
   privileges,
 }: UseCheckInFormParams): UseCheckInFormResult => {
   const [activeDropdown, setActiveDropdown] =
@@ -78,10 +79,29 @@ export const useCheckInForm = ({
         onChange();
         setSubmitError(null);
         setFormValues((current) => {
+          const flight = current.mission
+            ? { category: "", height: "", range: "", duration: "" }
+            : {};
+          if (fieldKey === "mission") {
+            const mission = missions.find(item => String(item.id) === option.value);
+            const missionDrone = drones.find(item => item.id === mission?.droneId);
+            return mission
+              ? {
+                  ...current,
+                  ...(missionDrone && { drone: String(missionDrone.id), weight: String(missionDrone.weightG) }),
+                  mission: option.value,
+                  category: mission.category ?? "",
+                  height: mission.height === undefined ? "" : String(mission.height),
+                  range: mission.range === undefined ? "" : String(mission.range),
+                  duration: mission.duration === undefined ? "" : String(mission.duration),
+                }
+              : { ...current, ...flight, mission: "" };
+          }
           if (fieldKey !== "drone") return { ...current, [fieldKey]: option.value };
           const drone = drones.find(item => String(item.id) === option.value);
           return {
             ...current,
+            ...flight,
             drone: option.value,
             mission: "",
             weight: drone ? String(drone.weightG) : "",
@@ -89,7 +109,7 @@ export const useCheckInForm = ({
         });
         setActiveDropdown(null);
       },
-    [drones, onChange],
+    [drones, missions, onChange],
   );
 
   const resetTransientState = useCallback((): void => {
