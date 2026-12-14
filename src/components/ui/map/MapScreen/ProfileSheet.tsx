@@ -25,6 +25,8 @@ const VIEW_HEIGHT: Record<ProfileView, number> = {
   documents: 380,
   documentsList: 560,
   addDocuments: PROFILE_HEIGHT,
+  dronesList: PROFILE_HEIGHT,
+  addDrone: PROFILE_HEIGHT,
 };
 
 const VIEW_DEPTH: Record<ProfileView, number> = {
@@ -32,6 +34,8 @@ const VIEW_DEPTH: Record<ProfileView, number> = {
   documents: 1,
   documentsList: 2,
   addDocuments: 2,
+  dronesList: 1,
+  addDrone: 2,
 };
 
 const BACK_TARGET: Record<ProfileView, ProfileView | null> = {
@@ -39,6 +43,8 @@ const BACK_TARGET: Record<ProfileView, ProfileView | null> = {
   documents: "profile",
   documentsList: "documents",
   addDocuments: "documents",
+  dronesList: "profile",
+  addDrone: "dronesList",
 };
 
 type Props = {
@@ -46,7 +52,6 @@ type Props = {
   onCheckInPress?: () => void;
   onWikiPress?: () => void;
   onSettingsPress?: () => void;
-  onMyDronesPress?: () => void;
   onMissionPress?: () => void;
 };
 
@@ -55,7 +60,6 @@ export const ProfileSheet = ({
   onCheckInPress,
   onWikiPress,
   onSettingsPress,
-  onMyDronesPress,
   onMissionPress,
 }: Props) => {
   const [view, setView] = useState<ProfileView>("profile");
@@ -186,14 +190,17 @@ export const ProfileSheet = ({
         <View style={styles.handle} />
       </View>
 
-      <View style={styles.tabsWrapper}>
-        <SheetTabs
-          active="profile"
-          onCheckInPress={onCheckInPress}
-          onWikiPress={onWikiPress}
-          onProfilePress={closeWithAnimation}
-        />
-      </View>
+      {/* Drone screens have their own header instead of the tabs. */}
+      {view !== "dronesList" && view !== "addDrone" && (
+        <View style={styles.tabsWrapper}>
+          <SheetTabs
+            active="profile"
+            onCheckInPress={onCheckInPress}
+            onWikiPress={onWikiPress}
+            onProfilePress={closeWithAnimation}
+          />
+        </View>
+      )}
 
       <ScrollView
         automaticallyAdjustKeyboardInsets
@@ -211,7 +218,9 @@ export const ProfileSheet = ({
           onBack={goBack}
           onDocumentsPress={() => setView("documents")}
           onMissionPress={onMissionPress}
-          onMyDronesPress={onMyDronesPress}
+          onMyDronesPress={() => setView("dronesList")}
+          onOpenAddDrone={() => setView("addDrone")}
+          onAddDroneDone={() => setView("dronesList")}
           onOpenAddDocuments={() => setView("addDocuments")}
           onOpenDocumentsList={() => setView("documentsList")}
           onSettingsPress={onSettingsPress}

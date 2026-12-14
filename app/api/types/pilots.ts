@@ -13,6 +13,23 @@ export type FlyingPrivilege = Exclude<
 
 export type DocumentStatuses = "approved" | "denied" | "waiting" | "withdrawn";
 
+export type DroneCategory =
+  | "unknown"
+  | "pb"
+  | "c0"
+  | "c1"
+  | "c2"
+  | "c3"
+  | "c4"
+  | "c5"
+  | "c6";
+
+export type OperationalCategory =
+  | "unknown"
+  | "open"
+  | "specific"
+  | "certified";
+
 export type PilotProfile = {
   id: number;
   first_name: string | null;
@@ -65,6 +82,47 @@ export interface VerificationRequest {
   first_name: string;
   last_name: string;
 }
+
+export type DroneModel = {
+  id: number;
+  manufacturer: string;
+  model_name: string;
+  is_model_verified: boolean;
+  category: OperationalCategory;
+  speed: number;
+  mtom: number;
+  max_height: number;
+  max_range: number;
+  photo_url: string;
+};
+
+export type CustomDroneModel = {
+  manufacturer: string;
+  model_name: string;
+  speed: number;
+  mtom: number;
+  max_height: number;
+  max_range: number;
+};
+
+export type PilotDrone = {
+  id: number;
+  serial_number: string;
+  category: DroneCategory;
+  is_drone_modified: boolean;
+  mtom_override: number | null;
+  flight_time: number | null;
+  model: DroneModel;
+};
+
+export type AddDronePayload = {
+  model_id?: number;
+  custom_model?: CustomDroneModel;
+  serial_number: string;
+  category: DroneCategory;
+  is_drone_modified?: boolean;
+  mtom_override?: number;
+};
 
 export type PickedFile = { uri: string; name: string; mimeType: string };
 

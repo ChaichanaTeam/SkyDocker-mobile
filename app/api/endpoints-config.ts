@@ -23,6 +23,9 @@ export const PILOTS_CONFIG = {
   UPDATE_ME: () => "api/v1/pilots/me",
   DOCUMENTS: () => "api/v1/pilots/me/documents",
   DRONES: () => "api/v1/pilots/me/drones",
+  CREATE_DRONES: () => "api/v1/pilots/me/drones",
+  DELETE_DRONES: (id: number) => `api/v1/pilots/me/drones/${id}`,
+  DRONE: (id: number) => `api/v1/pilots/me/drones/${id}`,
   MISSIONS: () => "api/v1/pilots/me/missions",
   PRIVILEGES: () => "api/v1/pilots/me/privileges",
   ACTIVE_CHECK_IN: () => "api/v1/pilots/me/check-ins/active",
@@ -34,4 +37,8 @@ export const VERIFICATION_CONFIG = {
   WITHDRAW: (requestId: number) =>
     `api/v1/verification-requests/${requestId}/withdraw`,
   VERIFICATION_REQUESTS: () => "api/v1/pilots/me/verification-requests",
+} as const;
+
+export const DRONE_MODELS_CONFIG = {
+  DRONE_LIST: () => "api/v1/drone-models/",
 } as const;

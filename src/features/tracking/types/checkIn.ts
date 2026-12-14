@@ -20,6 +20,7 @@ export type MissionOption = {
   duration?: number;
 };
 export type DroneOption = {
+  photoUrl: string;
   id: number;
   label: string;
   weightG: number;
@@ -52,6 +53,7 @@ export type CheckInSession = {
   phone: string | null;
   privileges: string[];
   refreshActive: () => Promise<CheckInFeature | null>;
+  refreshDrones: () => Promise<void>;
   reload: () => void;
   uncertain: boolean;
 };

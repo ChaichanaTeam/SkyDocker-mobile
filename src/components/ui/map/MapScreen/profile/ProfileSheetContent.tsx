@@ -7,6 +7,8 @@ import { profileStyles as styles } from "@components/ui/map/MapScreen/styles/Pro
 import { AddDocumentForm } from "@components/ui/map/MapScreen/profile/AddDocumentForm";
 import { DocumentsList } from "@components/ui/map/MapScreen/profile/DocumentsList";
 import { DocumentsMenu } from "@components/ui/map/MapScreen/profile/DocumentsMenu";
+import { AddDroneForm } from "@components/ui/map/MapScreen/profile/AddDroneForm";
+import { DronesList } from "@components/ui/map/MapScreen/profile/DronesList";
 
 import { ProfileOverview } from "./ProfileOverview";
 
@@ -14,7 +16,9 @@ export type ProfileView =
   | "profile"
   | "documents"
   | "documentsList"
-  | "addDocuments";
+  | "addDocuments"
+  | "dronesList"
+  | "addDrone";
 
 type Props = {
   view: ProfileView;
@@ -27,8 +31,10 @@ type Props = {
   onOpenDocumentsList: () => void;
   onOpenAddDocuments: () => void;
   onAddDocumentDone: () => void;
+  onOpenAddDrone: () => void;
+  onAddDroneDone: () => void;
   onSettingsPress?: () => void;
-  onMyDronesPress?: () => void;
+  onMyDronesPress: () => void;
   onMissionPress?: () => void;
 };
 
@@ -43,12 +49,14 @@ export const ProfileSheetContent = ({
   onOpenDocumentsList,
   onOpenAddDocuments,
   onAddDocumentDone,
+  onOpenAddDrone,
+  onAddDroneDone,
   onSettingsPress,
   onMyDronesPress,
   onMissionPress,
 }: Props) => (
   <Animated.View style={{ opacity: fade, transform: [{ translateX: slide }] }}>
-    {view !== "profile" && (
+    {view !== "profile" && view !== "dronesList" && view !== "addDrone" && (
       <Pressable onPress={onBack} style={styles.backRow} hitSlop={12}>
         <Ionicons color="#1B2340" name="chevron-back" size={20} />
         <TextField style={styles.backText}>Back</TextField>
@@ -74,5 +82,7 @@ export const ProfileSheetContent = ({
     )}
     {view === "documentsList" && <DocumentsList />}
     {view === "addDocuments" && <AddDocumentForm onDone={onAddDocumentDone} />}
+    {view === "dronesList" && <DronesList onAddPress={onOpenAddDrone} onClose={onBack} />}
+    {view === "addDrone" && <AddDroneForm onBack={onBack} onDone={onAddDroneDone} />}
   </Animated.View>
 );

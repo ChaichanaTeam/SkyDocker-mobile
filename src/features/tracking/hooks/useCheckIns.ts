@@ -58,18 +58,12 @@ export const useCheckIns = (
   const [phone, setPhone] = useState<string | null>(null);
   const [active, setActive] = useState<CheckInFeature | null>(null);
   const [activeDroneId, setActiveDroneId] = useState<number | null>(null);
-  const [activeMissionId, setActiveMissionId] = useState<number | null>(
-    null,
-  );
+  const [activeMissionId, setActiveMissionId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mutation, setMutation] = useState<CheckInMutation | null>(
-    null,
-  );
+  const [mutation, setMutation] = useState<CheckInMutation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
-  const customDrone = useRef<CachedCustomDrone | null>(
-    null,
-  );
+  const customDrone = useRef<CachedCustomDrone | null>(null);
   const lock = useRef(false);
   const revision = useRef(0);
   const loadGeneration = useRef(0);
@@ -144,6 +138,15 @@ export const useCheckIns = (
       };
     }, [reload]),
   );
+
+  // The fleet is edited in the profile sheet, which never blurs the map screen.
+  const refreshDrones = useCallback(async () => {
+    try {
+      setDrones(await fetchDrones());
+    } catch (caught) {
+      setError(mapCheckInErrorToMessage(caught, "load"));
+    }
+  }, []);
 
   const invalidatePreview = useCallback(() => {
     revision.current += 1;
@@ -230,9 +233,7 @@ export const useCheckIns = (
         setActive(created);
         // Create response has no drone/mission; take them from the previewed values.
         setActiveDroneId(request.drone_id);
-        setActiveMissionId(
-          "mission_id" in request ? request.mission_id : null,
-        );
+        setActiveMissionId("mission_id" in request ? request.mission_id : null);
         onChanged();
       } catch (caught) {
         if (createStarted && isAmbiguousCreateFailure(caught)) {
@@ -250,7 +251,12 @@ export const useCheckIns = (
             "Creation status is uncertain. Check-in status will be checked before trying again.",
           );
         }
-        throw new Error(mapCheckInErrorToMessage(caught, createStarted ? "create" : "preview"));
+        throw new Error(
+          mapCheckInErrorToMessage(
+            caught,
+            createStarted ? "create" : "preview",
+          ),
+        );
       } finally {
         lock.current = false;
         setMutation(null);
@@ -322,6 +328,7 @@ export const useCheckIns = (
     phone,
     privileges,
     refreshActive,
+    refreshDrones,
     reload,
     uncertain,
   };

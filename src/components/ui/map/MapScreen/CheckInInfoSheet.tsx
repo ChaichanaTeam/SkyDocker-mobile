@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useCallback, useEffect, useState } from "react";
 import {
   BackHandler,
-  Image,
   Pressable,
   useWindowDimensions,
   View,
@@ -71,10 +71,10 @@ export const CheckInInfoSheet = ({
   if (!checkIn) return null;
 
   // Others' drone is not in the API; only the own drone has a name.
-  const droneName = isOwn
-    ? (checkIns.drones.find((drone) => drone.id === checkIns.activeDroneId)
-        ?.label ?? "Drone")
-    : "Drone";
+  const ownDrone = isOwn
+    ? checkIns.drones.find((drone) => drone.id === checkIns.activeDroneId)
+    : undefined;
+  const droneName = ownDrone?.label ?? "Drone";
   const phone = (isOwn ? checkIns.phone : null) || checkIn.contact;
   const specs = [
     {
@@ -131,8 +131,10 @@ export const CheckInInfoSheet = ({
       <View style={styles.content}>
         <View style={styles.imageCard}>
           <Image
-            resizeMode="cover"
-            source={require("@assets/images/drone.png")}
+            contentFit="cover"
+            placeholder={require("@assets/images/drone.png")}
+            placeholderContentFit="cover"
+            source={ownDrone?.photoUrl ?? require("@assets/images/drone.png")}
             style={styles.image}
           />
         </View>

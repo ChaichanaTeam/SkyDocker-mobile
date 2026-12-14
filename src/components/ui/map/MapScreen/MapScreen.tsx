@@ -110,7 +110,6 @@ export const MapScreen = () => {
   );
 
   const activeCheckInFeature = checkInSession.active;
-  // Own check-in stays on the map even when the bbox snapshot misses it.
   const checkIns = useMemo(
     () =>
       activeCheckInFeature &&
@@ -221,10 +220,12 @@ export const MapScreen = () => {
     () => setIsProfileSheetVisible(false),
     [],
   );
+  const { refreshDrones } = checkInSession;
   const handleProfileSheetClose = useCallback((): void => {
     closeProfileSheet();
     openDroneSheet();
-  }, [closeProfileSheet, openDroneSheet]);
+    void refreshDrones();
+  }, [closeProfileSheet, openDroneSheet, refreshDrones]);
 
   const handleCheckInPress = useCallback((): void => {
     setZonesAtTap([]);
@@ -289,7 +290,6 @@ export const MapScreen = () => {
 
   const handleMapPress = useCallback(
     (event: MapPressEvent): void => {
-      // Android also fires map onPress for marker taps.
       if (event.nativeEvent.action === "marker-press") return;
       if (selectedCheckInId !== null) closeCheckInInfo();
       collapseDroneSheet();
@@ -448,10 +448,7 @@ export const MapScreen = () => {
         />
       ) : null}
 
-      <GeoZoneInfoSheet
-        zones={zonesAtTap}
-        onClose={closeGeoZoneInfoSheet}
-      />
+      <GeoZoneInfoSheet zones={zonesAtTap} onClose={closeGeoZoneInfoSheet} />
 
       <CheckInInfoSheet
         checkIn={selectedCheckIn}
