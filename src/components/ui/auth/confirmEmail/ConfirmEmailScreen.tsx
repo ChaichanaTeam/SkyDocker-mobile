@@ -27,7 +27,9 @@ const CODE_LENGTH = 6;
 
 export const ConfirmEmailScreen = ({
   nextRoute = "/(tabs)",
+  variant = "register",
 }: ConfirmEmailScreenProps) => {
+  const isReset = variant === "reset";
   const router = useRouter();
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const [code, setCode] = useState(() => createEmptyOtpCode(CODE_LENGTH));
@@ -103,7 +105,11 @@ export const ConfirmEmailScreen = ({
 
     try {
       await confirmOtp(code.join(""));
-      router.replace(nextRoute);
+      if (isReset) {
+        router.push(nextRoute);
+      } else {
+        router.replace(nextRoute);
+      }
     } catch {}
   };
 
@@ -115,11 +121,13 @@ export const ConfirmEmailScreen = ({
       <View style={styles.content}>
         <View style={styles.header}>
           <TextField style={styles.title} variant="title">
-            Confirm email
+            {isReset ? "Enter code" : "Confirm email"}
           </TextField>
 
           <TextField style={styles.subtitle} variant="subtitle">
-            enter the code thats was sent on your email
+            {isReset
+              ? "Enter the code that was sent on your email"
+              : "enter the code thats was sent on your email"}
           </TextField>
         </View>
 

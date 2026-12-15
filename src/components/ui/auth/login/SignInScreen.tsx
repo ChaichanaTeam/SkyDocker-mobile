@@ -3,6 +3,7 @@ import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
+import { useSignUp } from "@app/api/context/SignUpContext";
 import { signIn } from "@app/api/services/auth.service";
 import { isApiError } from "@app/api/types/apiError";
 import { colors } from "@/theme";
@@ -11,7 +12,7 @@ import {
   normalizeEmail,
 } from "@/validators/email.schema";
 import { icons } from "@assets/icons";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -24,6 +25,7 @@ export const SignInScreen = () => {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const submitting = useRef(false);
+  const { startPasswordReset, isSubmitting: isResetting } = useSignUp();
   const EyeIcon = icons.Eye;
   const EyeOffIcon = icons.EyeOff;
 
@@ -47,6 +49,21 @@ export const SignInScreen = () => {
     } finally {
       submitting.current = false;
       setIsSigningIn(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (isResetting) return;
+    setFormError(null);
+    const validationError = getEmailValidationError(email);
+    setEmailError(validationError);
+    if (validationError) return;
+
+    try {
+      await startPasswordReset(normalizeEmail(email));
+      router.push("/(auth)/reset-code");
+    } catch (error) {
+      setFormError(isApiError(error) ? error.message : "Unable to reset password right now");
     }
   };
 
@@ -117,15 +134,15 @@ export const SignInScreen = () => {
         </View>
       </View>
 
-      <Link href="/(auth)/forgot-password" asChild>
-        <Button
-          style={styles.forgotPasswordLink}
-          variant="text"
-          activeOpacity={0.7}
-        >
-          <TextField style={styles.forgotPasswordText}>Forgot the password</TextField>
-        </Button>
-      </Link>
+      <Button
+        style={styles.forgotPasswordLink}
+        variant="text"
+        activeOpacity={0.7}
+        onPress={handleForgotPassword}
+        loading={isResetting}
+      >
+        <TextField style={styles.forgotPasswordText}>Forgot the password</TextField>
+      </Button>
       {formError && <TextField style={styles.errorText} variant="error">{formError}</TextField>}
 
       <Button
