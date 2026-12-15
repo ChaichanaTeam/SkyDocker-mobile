@@ -1,4 +1,11 @@
-import { requestOtp, signup, verifyOtp } from "@app/api/services/auth.service";
+import {
+  requestOtp,
+  requestPasswordResetOtp,
+  resetPassword as resetPasswordRequest,
+  signup,
+  verifyOtp,
+  verifyPasswordResetOtp,
+} from "@app/api/services/auth.service";
 import type { SignUpContextValue } from "@app/api/context/types/SignUpContext.types";
 import { isApiError } from "@app/api/types/apiError";
 import type { ApiError } from "@app/api/types/apiError";
@@ -36,7 +43,23 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     setError(null);
     try {
       const { token } = await requestOtp(email);
-      setDraft((prev) => ({ ...prev, email, verify_token: token }));
+      setDraft({ email, verify_token: token, flow: "register" });
+      setStep("otp");
+    } catch (e) {
+      const apiError = toApiError(e);
+      setError(apiError);
+      throw apiError;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, []);
+
+  const startPasswordReset = useCallback(async (email: string) => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const { token } = await requestPasswordResetOtp(email);
+      setDraft({ email, verify_token: token, flow: "reset" });
       setStep("otp");
     } catch (e) {
       const apiError = toApiError(e);
@@ -61,7 +84,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       setIsSubmitting(true);
       setError(null);
       try {
-        const res = await verifyOtp(otp, draft.verify_token);
+        const verify =
+          draft.flow === "reset" ? verifyPasswordResetOtp : verifyOtp;
+        const res = await verify(otp, draft.verify_token);
         setDraft((prev) => ({
           ...prev,
           otp,
@@ -76,7 +101,7 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
         setIsSubmitting(false);
       }
     },
-    [draft.verify_token],
+    [draft.verify_token, draft.flow],
   );
 
   const resendOtp = useCallback(async () => {
@@ -85,7 +110,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     setIsSubmitting(true);
     setError(null);
     try {
-      const { token } = await requestOtp(draft.email);
+      const request =
+        draft.flow === "reset" ? requestPasswordResetOtp : requestOtp;
+      const { token } = await request(draft.email);
       setDraft((prev) => ({ ...prev, verify_token: token }));
     } catch (e) {
       const apiError = toApiError(e);
@@ -94,7 +121,7 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setIsSubmitting(false);
     }
-  }, [draft.email]);
+  }, [draft.email, draft.flow]);
 
   const submitRegistration = useCallback(
     async (password: string) => {
@@ -127,6 +154,37 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     [draft.registration_token],
   );
 
+  const resetPassword = useCallback(
+    async (password: string) => {
+      if (!draft.registration_token) {
+        const tokenError: ApiError = {
+          kind: "configuration",
+          status: 0,
+          message: "Reset token is missing",
+        };
+        setError(tokenError);
+        throw tokenError;
+      }
+
+      if (isRegistrationSubmittingRef.current) return;
+
+      isRegistrationSubmittingRef.current = true;
+      setIsSubmitting(true);
+      setError(null);
+      try {
+        await resetPasswordRequest(password, draft.registration_token);
+      } catch (e) {
+        const apiError = toApiError(e);
+        setError(apiError);
+        throw apiError;
+      } finally {
+        isRegistrationSubmittingRef.current = false;
+        setIsSubmitting(false);
+      }
+    },
+    [draft.registration_token],
+  );
+
   const value = useMemo<SignUpContextValue>(
     () => ({
       step,
@@ -134,7 +192,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       isSubmitting,
       error,
       setEmail,
+      startPasswordReset,
       submitRegistration,
+      resetPassword,
       confirmOtp,
       resendOtp,
     }),
@@ -144,7 +204,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       isSubmitting,
       error,
       setEmail,
+      startPasswordReset,
       submitRegistration,
+      resetPassword,
       confirmOtp,
       resendOtp,
     ],

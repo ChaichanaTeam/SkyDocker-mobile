@@ -23,6 +23,7 @@ export const PasswordScreen = ({
   const isForgotPassword = variant === "forgot-password";
   const {
     submitRegistration,
+    resetPassword,
     isSubmitting: isRegistrationSubmitting,
     error: registrationError,
   } = useSignUp();
@@ -32,9 +33,9 @@ export const PasswordScreen = ({
         title: "Create new password",
         subtitle: "Prove us that only you have permission to use drones. Again",
         passwordLabel: "New password",
-        passwordPlaceholder: "Example: Your favorite fruit",
+        passwordPlaceholder: "Example: fav fruit",
         confirmPasswordLabel: "Confirm Password",
-        confirmPasswordPlaceholder: "Sample",
+        confirmPasswordPlaceholder: "Repeat",
       }
     : {
         title: "Enter Password",
@@ -71,11 +72,6 @@ export const PasswordScreen = ({
   const handleNext = async () => {
     setFormError(null);
 
-    if (isForgotPassword) {
-      router.replace("/(auth)/signin");
-      return;
-    }
-
     if (!passwordValid) {
       setFormError("Enter a password that meets all requirements");
       return;
@@ -89,7 +85,7 @@ export const PasswordScreen = ({
     if (isRegistrationSubmitting) return;
 
     try {
-      await submitRegistration(password);
+      await (isForgotPassword ? resetPassword : submitRegistration)(password);
       router.replace("/(auth)/signin");
     } catch {}
   };
