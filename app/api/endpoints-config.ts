@@ -4,6 +4,9 @@ export const AUTH_CONFIG = {
   SIGNUP: () => "api/v1/auth/register",
   VERIFYOTP: () => "api/v1/auth/register/verify-otp",
   REQUESTOTP: () => "api/v1/auth/register/request-otp",
+  RESET_REQUEST_OTP: () => "api/v1/auth/forgot-password",
+  RESET_VERIFY_OTP: () => "api/v1/auth/verify-reset-token",
+  RESET_PASSWORD: () => "api/v1/auth/reset-password",
 } as const;
 
 export const GEO_ZONE_CONFIG = {

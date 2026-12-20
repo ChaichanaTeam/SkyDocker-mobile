@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/auth/confirmEmail/otpCode";
 import { styles } from "@/components/ui/auth/confirmEmail/styles/ConfirmEmailScreen.styles";
 import type { ConfirmEmailScreenProps } from "@/components/ui/auth/confirmEmail/types";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,7 +27,9 @@ const CODE_LENGTH = 6;
 
 export const ConfirmEmailScreen = ({
   nextRoute = "/(tabs)",
+  variant = "register",
 }: ConfirmEmailScreenProps) => {
+  const isReset = variant === "reset";
   const router = useRouter();
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const [code, setCode] = useState(() => createEmptyOtpCode(CODE_LENGTH));
@@ -99,11 +101,15 @@ export const ConfirmEmailScreen = ({
   };
 
   const handleNext = async () => {
-    if (!isComplete) return;
+    if (!isComplete || isSubmitting) return;
 
     try {
       await confirmOtp(code.join(""));
-      router.replace(nextRoute);
+      if (isReset) {
+        router.push(nextRoute);
+      } else {
+        router.replace(nextRoute);
+      }
     } catch {}
   };
 
@@ -115,11 +121,13 @@ export const ConfirmEmailScreen = ({
       <View style={styles.content}>
         <View style={styles.header}>
           <TextField style={styles.title} variant="title">
-            Confirm email
+            {isReset ? "Enter code" : "Confirm email"}
           </TextField>
 
           <TextField style={styles.subtitle} variant="subtitle">
-            enter the code thats was sent on your email
+            {isReset
+              ? "Enter the code that was sent on your email"
+              : "enter the code thats was sent on your email"}
           </TextField>
         </View>
 
@@ -169,6 +177,7 @@ export const ConfirmEmailScreen = ({
           <Button
             text="Back"
             onPress={handleBack}
+            disabled={isSubmitting}
             size="small"
             variant="text"
             activeOpacity={0.7}
@@ -177,7 +186,7 @@ export const ConfirmEmailScreen = ({
           <Button
             text="Next"
             onPress={handleNext}
-            disabled={!isComplete}
+            disabled={!isComplete || isSubmitting}
             loading={isSubmitting}
             size="small"
             variant="secondary"

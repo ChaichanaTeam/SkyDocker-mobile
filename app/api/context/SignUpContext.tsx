@@ -1,4 +1,11 @@
-import { requestOtp, signup, verifyOtp } from "@app/api/services/auth.service";
+import {
+  requestOtp,
+  requestPasswordResetOtp,
+  resetPassword as resetPasswordRequest,
+  signup,
+  verifyOtp,
+  verifyPasswordResetOtp,
+} from "@app/api/services/auth.service";
 import type { SignUpContextValue } from "@app/api/context/types/SignUpContext.types";
 import { isApiError } from "@app/api/types/apiError";
 import type { ApiError } from "@app/api/types/apiError";
@@ -7,13 +14,23 @@ import {
   createContext,
   ReactNode,
   useCallback,
-  useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
-const SignUpContext = createContext<SignUpContextValue | undefined>(undefined);
+export const SignUpContext = createContext<SignUpContextValue | undefined>(
+  undefined,
+);
+
+type ActionKey =
+  | "email"
+  | "reset-start"
+  | "otp-confirm"
+  | "otp-resend"
+  | "register"
+  | "reset-password";
 
 const toApiError = (e: unknown): ApiError =>
   isApiError(e)
@@ -24,108 +41,146 @@ const toApiError = (e: unknown): ApiError =>
         message: "Unknown error",
       };
 
+const configurationError = (message: string): ApiError => ({
+  kind: "configuration",
+  status: 0,
+  message,
+});
+
+const flowChangedError: ApiError = {
+  kind: "cancelled",
+  status: 0,
+  message: "The request is outdated, please try again",
+};
+
+const busyError: ApiError = {
+  kind: "cancelled",
+  status: 0,
+  message: "The request is already in progress",
+};
+
+const isSameFlow = (a: RegistrationDraft, b: RegistrationDraft) =>
+  a.email === b.email && a.flow === b.flow;
+
 export const SignUpProvider = ({ children }: { children: ReactNode }) => {
   const [step, setStep] = useState<RegistrationStep>("email");
   const [draft, setDraft] = useState<RegistrationDraft>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const isRegistrationSubmittingRef = useRef(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
+  const draftRef = useRef<RegistrationDraft>({});
+  const inFlightRef = useRef(new Set<ActionKey>());
+  const mountedRef = useRef(true);
 
-  const setEmail = useCallback(async (email: string) => {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const { token } = await requestOtp(email);
-      setDraft((prev) => ({ ...prev, email, verify_token: token }));
-      setStep("otp");
-    } catch (e) {
-      const apiError = toApiError(e);
-      setError(apiError);
-      throw apiError;
-    } finally {
-      setIsSubmitting(false);
-    }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
-  const confirmOtp = useCallback(
-    async (otp: string) => {
-      if (!draft.verify_token) {
-        const tokenError: ApiError = {
-          kind: "configuration",
-          status: 0,
-          message: "Verify token is missing",
-        };
-        setError(tokenError);
-        throw tokenError;
-      }
-      setIsSubmitting(true);
-      setError(null);
-      try {
-        const res = await verifyOtp(otp, draft.verify_token);
-        setDraft((prev) => ({
-          ...prev,
-          otp,
-          registration_token: res.token,
-        }));
-        setStep("password");
-      } catch (e) {
-        const apiError = toApiError(e);
-        setError(apiError);
-        throw apiError;
-      } finally {
-        setIsSubmitting(false);
-      }
+  const commit = useCallback(
+    (next: RegistrationDraft, nextStep: RegistrationStep) => {
+      draftRef.current = next;
+      if (!mountedRef.current) return;
+      setDraft(next);
+      setStep(nextStep);
     },
-    [draft.verify_token],
+    [],
   );
 
-  const resendOtp = useCallback(async () => {
-    if (!draft.email) return;
+  const run = useCallback(
+    async (key: ActionKey, action: () => Promise<void>): Promise<void> => {
+      if (inFlightRef.current.has(key)) throw busyError;
 
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const { token } = await requestOtp(draft.email);
-      setDraft((prev) => ({ ...prev, verify_token: token }));
-    } catch (e) {
-      const apiError = toApiError(e);
-      setError(apiError);
-      throw apiError;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [draft.email]);
+      inFlightRef.current.add(key);
+      setPendingCount((count) => count + 1);
+      setError(null);
+      try {
+        await action();
+      } catch (e) {
+        const apiError = toApiError(e);
+        if (mountedRef.current) setError(apiError);
+        throw apiError;
+      } finally {
+        inFlightRef.current.delete(key);
+        if (mountedRef.current) setPendingCount((count) => count - 1);
+      }
+    },
+    [],
+  );
+
+  const setEmail = useCallback(
+    (email: string) =>
+      run("email", async () => {
+        const { token } = await requestOtp(email);
+        commit({ email, verify_token: token, flow: "register" }, "otp");
+      }),
+    [run, commit],
+  );
+
+  const startPasswordReset = useCallback(
+    (email: string) =>
+      run("reset-start", async () => {
+        const { token } = await requestPasswordResetOtp(email);
+        commit({ email, verify_token: token, flow: "reset" }, "otp");
+      }),
+    [run, commit],
+  );
+
+  const confirmOtp = useCallback(
+    (otp: string) =>
+      run("otp-confirm", async () => {
+        const current = draftRef.current;
+        if (!current.verify_token) {
+          throw configurationError("Verify token is missing");
+        }
+        const verify =
+          current.flow === "reset" ? verifyPasswordResetOtp : verifyOtp;
+        const res = await verify(otp, current.verify_token);
+        if (!isSameFlow(current, draftRef.current)) throw flowChangedError;
+        commit(
+          { ...draftRef.current, otp, registration_token: res.token },
+          "password",
+        );
+      }),
+    [run, commit],
+  );
+
+  const resendOtp = useCallback(
+    () =>
+      run("otp-resend", async () => {
+        const current = draftRef.current;
+        if (!current.email) return;
+        const request =
+          current.flow === "reset" ? requestPasswordResetOtp : requestOtp;
+        const { token } = await request(current.email);
+        if (!isSameFlow(current, draftRef.current)) throw flowChangedError;
+        commit({ ...draftRef.current, verify_token: token }, "otp");
+      }),
+    [run, commit],
+  );
 
   const submitRegistration = useCallback(
-    async (password: string) => {
-      if (!draft.registration_token) {
-        const tokenError: ApiError = {
-          kind: "configuration",
-          status: 0,
-          message: "Registration token is missing",
-        };
-        setError(tokenError);
-        throw tokenError;
-      }
-
-      if (isRegistrationSubmittingRef.current) return;
-
-      isRegistrationSubmittingRef.current = true;
-      setIsSubmitting(true);
-      setError(null);
-      try {
-        await signup(password, draft.registration_token);
-      } catch (e) {
-        const apiError = toApiError(e);
-        setError(apiError);
-        throw apiError;
-      } finally {
-        isRegistrationSubmittingRef.current = false;
-        setIsSubmitting(false);
-      }
-    },
-    [draft.registration_token],
+    (password: string) =>
+      run("register", async () => {
+        const token = draftRef.current.registration_token;
+        if (!token) throw configurationError("Registration token is missing");
+        await signup(password, token);
+      }),
+    [run],
   );
+
+  const resetPassword = useCallback(
+    (password: string) =>
+      run("reset-password", async () => {
+        const token = draftRef.current.registration_token;
+        if (!token) throw configurationError("Reset token is missing");
+        await resetPasswordRequest(password, token);
+      }),
+    [run],
+  );
+
+  const isSubmitting = pendingCount > 0;
 
   const value = useMemo<SignUpContextValue>(
     () => ({
@@ -134,7 +189,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       isSubmitting,
       error,
       setEmail,
+      startPasswordReset,
       submitRegistration,
+      resetPassword,
       confirmOtp,
       resendOtp,
     }),
@@ -144,7 +201,9 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       isSubmitting,
       error,
       setEmail,
+      startPasswordReset,
       submitRegistration,
+      resetPassword,
       confirmOtp,
       resendOtp,
     ],
@@ -153,12 +212,4 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
   return (
     <SignUpContext.Provider value={value}>{children}</SignUpContext.Provider>
   );
-};
-
-export const useSignUp = (): SignUpContextValue => {
-  const ctx = useContext(SignUpContext);
-  if (!ctx) {
-    throw new Error("useSignUp must be used within <SignUpProvider>");
-  }
-  return ctx;
 };
