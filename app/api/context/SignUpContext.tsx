@@ -53,6 +53,12 @@ const flowChangedError: ApiError = {
   message: "The request is outdated, please try again",
 };
 
+const busyError: ApiError = {
+  kind: "cancelled",
+  status: 0,
+  message: "The request is already in progress",
+};
+
 const isSameFlow = (a: RegistrationDraft, b: RegistrationDraft) =>
   a.email === b.email && a.flow === b.flow;
 
@@ -62,7 +68,7 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const draftRef = useRef<RegistrationDraft>({});
-  const inFlightRef = useRef(new Map<ActionKey, Promise<void>>());
+  const inFlightRef = useRef(new Set<ActionKey>());
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -83,26 +89,22 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const run = useCallback(
-    (key: ActionKey, action: () => Promise<void>): Promise<void> => {
-      const inFlight = inFlightRef.current.get(key);
-      if (inFlight) return inFlight;
+    async (key: ActionKey, action: () => Promise<void>): Promise<void> => {
+      if (inFlightRef.current.has(key)) throw busyError;
 
+      inFlightRef.current.add(key);
       setPendingCount((count) => count + 1);
       setError(null);
-      const promise = (async () => {
-        try {
-          await action();
-        } catch (e) {
-          const apiError = toApiError(e);
-          if (mountedRef.current) setError(apiError);
-          throw apiError;
-        } finally {
-          inFlightRef.current.delete(key);
-          if (mountedRef.current) setPendingCount((count) => count - 1);
-        }
-      })();
-      inFlightRef.current.set(key, promise);
-      return promise;
+      try {
+        await action();
+      } catch (e) {
+        const apiError = toApiError(e);
+        if (mountedRef.current) setError(apiError);
+        throw apiError;
+      } finally {
+        inFlightRef.current.delete(key);
+        if (mountedRef.current) setPendingCount((count) => count - 1);
+      }
     },
     [],
   );
