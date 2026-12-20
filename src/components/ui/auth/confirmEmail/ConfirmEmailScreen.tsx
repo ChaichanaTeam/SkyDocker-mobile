@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/auth/confirmEmail/otpCode";
 import { styles } from "@/components/ui/auth/confirmEmail/styles/ConfirmEmailScreen.styles";
 import type { ConfirmEmailScreenProps } from "@/components/ui/auth/confirmEmail/types";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -101,7 +101,7 @@ export const ConfirmEmailScreen = ({
   };
 
   const handleNext = async () => {
-    if (!isComplete) return;
+    if (!isComplete || isSubmitting) return;
 
     try {
       await confirmOtp(code.join(""));
@@ -177,6 +177,7 @@ export const ConfirmEmailScreen = ({
           <Button
             text="Back"
             onPress={handleBack}
+            disabled={isSubmitting}
             size="small"
             variant="text"
             activeOpacity={0.7}
@@ -185,7 +186,7 @@ export const ConfirmEmailScreen = ({
           <Button
             text="Next"
             onPress={handleNext}
-            disabled={!isComplete}
+            disabled={!isComplete || isSubmitting}
             loading={isSubmitting}
             size="small"
             variant="secondary"

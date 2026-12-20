@@ -6,7 +6,7 @@ import { PasswordRequirementList } from "@/components/ui/auth/signup/PasswordScr
 import type { PasswordScreenProps } from "@/components/ui/auth/signup/PasswordScreen/types";
 import { colors } from "@/theme";
 import { isPasswordValid } from "@/validators/password.schema";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { icons } from "@assets/icons";
 import { router } from "expo-router";
 import { useState } from "react";
