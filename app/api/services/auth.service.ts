@@ -40,6 +40,35 @@ export const verifyOtp = async (
   }, parseOtpResponse);
 };
 
+export const requestPasswordResetOtp = async (
+  email: string,
+): Promise<RequestOtpResponse> =>
+  apiRequest(AUTH_CONFIG.RESET_REQUEST_OTP(), {
+    method: "POST",
+    body: { email },
+    requiresAuth: false,
+  }, parseOtpResponse);
+
+export const verifyPasswordResetOtp = async (
+  otp: string,
+  verifyToken: string,
+): Promise<VerifyOtpResponse> =>
+  apiRequest(AUTH_CONFIG.RESET_VERIFY_OTP(), {
+    method: "POST",
+    body: { code: otp },
+    token: verifyToken,
+  }, parseOtpResponse);
+
+export const resetPassword = async (
+  password: string,
+  resetToken: string,
+): Promise<LoginResponse> =>
+  apiRequest(AUTH_CONFIG.RESET_PASSWORD(), {
+    method: "PATCH",
+    body: { new_password: password },
+    token: resetToken,
+  }, parseLoginResponse);
+
 export const signup = async (
   password: string,
   registrationToken: string,

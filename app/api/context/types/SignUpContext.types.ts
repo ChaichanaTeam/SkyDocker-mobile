@@ -10,7 +10,9 @@ export interface SignUpContextValue {
   isSubmitting: boolean;
   error: ApiError | null;
   setEmail: (email: string) => Promise<void>;
+  startPasswordReset: (email: string) => Promise<void>;
   submitRegistration: (password: string) => Promise<void>;
+  resetPassword: (password: string) => Promise<void>;
   confirmOtp: (otp: string) => Promise<void>;
   resendOtp: () => Promise<void>;
 }
