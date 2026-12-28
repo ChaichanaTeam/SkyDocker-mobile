@@ -1,3 +1,4 @@
+import { FormScrollView } from "@/components/shared/ui/FormField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import {
   DRONE_INFO_COLLAPSED_HEIGHT,
@@ -20,7 +21,6 @@ import {
   Keyboard,
   PanResponder,
   Pressable,
-  ScrollView,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -289,7 +289,9 @@ export const DroneInfoSheet = ({
                 >
                   <Ionicons
                     color={
-                      action.label === "Wiki" ? colors.startupLogo : colors.text5
+                      action.label === "Wiki"
+                        ? colors.startupLogo
+                        : colors.text5
                     }
                     name={action.icon}
                     size={14}
@@ -308,10 +310,12 @@ export const DroneInfoSheet = ({
           )}
 
           {showCheckIn ? (
-            <ScrollView
+            <FormScrollView
               contentContainerStyle={styles.formScrollContent}
               keyboardShouldPersistTaps="handled"
-              onContentSizeChange={(_, height) => setCheckInContentHeight(height)}
+              onContentSizeChange={(_, height) =>
+                setCheckInContentHeight(height)
+              }
               style={styles.formScroll}
             >
               <CheckInForm
@@ -322,7 +326,7 @@ export const DroneInfoSheet = ({
                 checkIns={checkIns}
                 onDraftRangeChange={onDraftRangeChange}
               />
-            </ScrollView>
+            </FormScrollView>
           ) : (
             <>
               <View style={styles.imageCard}>

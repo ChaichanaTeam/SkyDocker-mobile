@@ -1,3 +1,5 @@
+import { FieldError, invalidBorder } from "@/components/shared/ui/FormField";
+import type { ValidationField } from "@/hooks/useFormValidation";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -6,6 +8,7 @@ import { TextField } from "@/components/shared/ui/Text/TextField";
 import { droneStyles as styles } from "@components/ui/map/MapScreen/styles/DroneSheet.styles";
 
 type Props<T> = {
+  field: ValidationField;
   value: T | null;
   options: { value: T; title: string }[];
   placeholder: string;
@@ -14,6 +17,7 @@ type Props<T> = {
 };
 
 export const DroneSelect = <T extends string | number>({
+  field,
   value,
   options,
   placeholder,
@@ -27,12 +31,13 @@ export const DroneSelect = <T extends string | number>({
     <View>
       <Pressable
         disabled={disabled}
-        onPress={() => setOpen((o) => !o)}
-        style={styles.select}
+        onPress={() => {
+          if (open) field.onBlur();
+          setOpen(!open);
+        }}
+        style={[styles.select, field.error && invalidBorder]}
       >
-        <TextField
-          style={[styles.selectText, !selected && styles.placeholder]}
-        >
+        <TextField style={[styles.selectText, !selected && styles.placeholder]}>
           {selected?.title ?? placeholder}
         </TextField>
         <Ionicons
@@ -41,6 +46,7 @@ export const DroneSelect = <T extends string | number>({
           size={18}
         />
       </Pressable>
+      <FieldError field={field} />
 
       {open && !disabled && (
         <ScrollView
@@ -53,6 +59,7 @@ export const DroneSelect = <T extends string | number>({
               key={option.value}
               onPress={() => {
                 onChange(option.value);
+                field.onBlur();
                 setOpen(false);
               }}
               style={styles.option}

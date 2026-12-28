@@ -1,3 +1,5 @@
+import { FieldError, FormScrollView } from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
 import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
@@ -6,13 +8,13 @@ import {
   createEmptyOtpCode,
   getNextOtpIndex,
   getPreviousOtpIndex,
-  isOtpCodeComplete,
   stripPreviousOtpChar,
 } from "@/components/ui/auth/confirmEmail/otpCode";
 import { styles } from "@/components/ui/auth/confirmEmail/styles/ConfirmEmailScreen.styles";
 import type { ConfirmEmailScreenProps } from "@/components/ui/auth/confirmEmail/types";
+import { OTP_LENGTH as CODE_LENGTH, otpSchema } from "@/validators/otp.schema";
 import { useSignUp } from "@app/api/context/SignUpContext";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -23,8 +25,6 @@ import {
   View,
 } from "react-native";
 
-const CODE_LENGTH = 6;
-
 export const ConfirmEmailScreen = ({
   nextRoute = "/(tabs)",
 }: ConfirmEmailScreenProps) => {
@@ -32,14 +32,21 @@ export const ConfirmEmailScreen = ({
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const [code, setCode] = useState(() => createEmptyOtpCode(CODE_LENGTH));
   const codeRef = useRef(code);
-  const isComplete = isOtpCodeComplete(code);
+  const form = useFormValidation(otpSchema, { code: code.join("") });
+  const field = form.field("code");
+  const { confirmOtp, resendOtp, isSubmitting, error, clearError, step } =
+    useSignUp();
+  const blur = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     const focusTimer = setTimeout(() => {
       inputRefs.current[0]?.focus();
     }, 100);
 
-    return () => clearTimeout(focusTimer);
+    return () => {
+      clearTimeout(focusTimer);
+      clearTimeout(blur.current);
+    };
   }, []);
 
   const focusInput = (index: number) => {
@@ -47,11 +54,17 @@ export const ConfirmEmailScreen = ({
   };
 
   const updateCode = (nextCode: string[]) => {
+    clearError();
     codeRef.current = nextCode;
     setCode(nextCode);
   };
 
   const handleCodeChange = (index: number, value: string) => {
+    if (value.length === CODE_LENGTH) {
+      updateCode(applyOtpInput(createEmptyOtpCode(CODE_LENGTH), 0, value));
+      focusInput(CODE_LENGTH - 1);
+      return;
+    }
     const input = stripPreviousOtpChar(codeRef.current[index], value);
     const nextCode = applyOtpInput(codeRef.current, index, input);
 
@@ -86,11 +99,14 @@ export const ConfirmEmailScreen = ({
     }
   };
 
-  const { confirmOtp, resendOtp, isSubmitting, error } = useSignUp();
+  if (step === "email") return <Redirect href="/(auth)/signup" />;
 
   const handleResend = async () => {
     try {
       await resendOtp();
+      updateCode(createEmptyOtpCode(CODE_LENGTH));
+      form.reset();
+      focusInput(0);
     } catch {}
   };
 
@@ -99,10 +115,11 @@ export const ConfirmEmailScreen = ({
   };
 
   const handleNext = async () => {
-    if (!isComplete) return;
+    const data = form.validate();
+    if (!data || isSubmitting) return;
 
     try {
-      await confirmOtp(code.join(""));
+      await confirmOtp(data.code);
       router.replace(nextRoute);
     } catch {}
   };
@@ -112,7 +129,10 @@ export const ConfirmEmailScreen = ({
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.content}>
+      <FormScrollView
+        automaticallyAdjustKeyboardInsets={false}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.header}>
           <TextField style={styles.title} variant="title">
             Confirm email
@@ -130,7 +150,15 @@ export const ConfirmEmailScreen = ({
               ref={(element) => {
                 inputRefs.current[index] = element;
               }}
-              style={styles.codeInput}
+              editable={!isSubmitting}
+              style={[
+                styles.codeInput,
+                field.error && { borderColor: "#ef4444" },
+              ]}
+              onBlur={() => {
+                blur.current = setTimeout(field.onBlur, 100);
+              }}
+              onFocus={() => clearTimeout(blur.current)}
               value={character}
               onChangeText={(value) => handleCodeChange(index, value)}
               onKeyPress={(event) => handleKeyPress(index, event)}
@@ -146,6 +174,7 @@ export const ConfirmEmailScreen = ({
           ))}
         </View>
 
+        <FieldError dark field={field} />
         {error && (
           <TextField style={styles.errorText} variant="error">
             {error.message}
@@ -168,6 +197,7 @@ export const ConfirmEmailScreen = ({
         <View style={styles.bottomRow}>
           <Button
             text="Back"
+            disabled={isSubmitting}
             onPress={handleBack}
             size="small"
             variant="text"
@@ -177,14 +207,13 @@ export const ConfirmEmailScreen = ({
           <Button
             text="Next"
             onPress={handleNext}
-            disabled={!isComplete}
             loading={isSubmitting}
             size="small"
             variant="secondary"
             activeOpacity={0.8}
           />
         </View>
-      </View>
+      </FormScrollView>
     </KeyboardAvoidingView>
   );
 };

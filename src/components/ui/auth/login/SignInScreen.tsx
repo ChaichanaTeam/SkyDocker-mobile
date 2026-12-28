@@ -1,3 +1,5 @@
+import { FieldError, FormScrollView } from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
 import { SocialButton } from "@/components/shared/auth/SocialButton";
 import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
@@ -6,44 +8,41 @@ import { TextField } from "@/components/shared/ui/Text/TextField";
 import { signIn } from "@app/api/services/auth.service";
 import { isApiError } from "@app/api/types/apiError";
 import { colors } from "@/theme";
-import {
-  getEmailValidationError,
-  normalizeEmail,
-} from "@/validators/email.schema";
+import { signInSchema } from "@/validators/auth.schema";
 import { icons } from "@assets/icons";
 import { Link, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 export const SignInScreen = () => {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [emailError, setEmailError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const submitting = useRef(false);
+  const form = useFormValidation(signInSchema, { email, password });
+  const emailField = form.field("email");
+  const passwordField = form.field("password");
   const EyeIcon = icons.Eye;
   const EyeOffIcon = icons.EyeOff;
 
   const handleSignIn = async () => {
     if (submitting.current) return;
     setFormError(null);
-    const validationError = getEmailValidationError(email);
-    setEmailError(validationError);
-    if (!password) {
-      setFormError("Enter your password");
-    }
-    if (validationError || !password) return;
+    const data = form.validate();
+    if (!data) return;
 
     submitting.current = true;
     setIsSigningIn(true);
     try {
-      await signIn({ email: normalizeEmail(email), password });
+      await signIn(data);
       router.replace("/(tabs)");
     } catch (error) {
-      setFormError(isApiError(error) ? error.message : "Unable to sign in right now");
+      setFormError(
+        isApiError(error) ? error.message : "Unable to sign in right now",
+      );
     } finally {
       submitting.current = false;
       setIsSigningIn(false);
@@ -51,10 +50,9 @@ export const SignInScreen = () => {
   };
 
   return (
-    <ScrollView
+    <FormScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
     >
       <TextField style={styles.title} variant="title">
         Sign In
@@ -64,7 +62,13 @@ export const SignInScreen = () => {
       </TextField>
 
       <View style={[styles.inputWrapper, { maxWidth: "100%" }]}>
-        <View style={[styles.container, styles.fullWidth, emailError && styles.containerInvalid]}>
+        <View
+          style={[
+            styles.container,
+            styles.fullWidth,
+            emailField.error && styles.containerInvalid,
+          ]}
+        >
           <TextField style={styles.label} variant="label">
             Email
           </TextField>
@@ -74,10 +78,10 @@ export const SignInScreen = () => {
             style={styles.emailInput}
             onChangeText={(value) => {
               setEmail(value);
-              if (emailError) {
-                setEmailError(getEmailValidationError(value));
-              }
+              setFormError(null);
             }}
+            editable={!isSigningIn}
+            onBlur={emailField.onBlur}
             placeholder="name@example.com"
             placeholderTextColor={colors.backgroundWhite80}
             keyboardType="email-address"
@@ -86,35 +90,68 @@ export const SignInScreen = () => {
             autoCorrect={false}
           />
         </View>
-        {emailError && (
-          <TextField style={styles.errorText} variant="error">
-            {emailError}
-          </TextField>
-        )}
+        <FieldError dark field={emailField} />
       </View>
 
       <View style={[styles.inputWrapper, { marginTop: 20, maxWidth: "100%" }]}>
-        <View style={[styles.container, styles.fullWidth]}>
-          <TextField style={styles.label} variant="label">Password</TextField>
-          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16 }}>
+        <View
+          style={[
+            styles.container,
+            styles.fullWidth,
+            passwordField.error && styles.containerInvalid,
+          ]}
+        >
+          <TextField style={styles.label} variant="label">
+            Password
+          </TextField>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 16,
+            }}
+          >
             <InputField
-              style={[styles.passwordInput, { flex: 1, paddingLeft: 0, paddingRight: 0 }]}
+              style={[
+                styles.passwordInput,
+                { flex: 1, paddingLeft: 0, paddingRight: 0 },
+              ]}
               value={password}
-              onChangeText={(value) => { setPassword(value); setFormError(null); }}
+              editable={!isSigningIn}
+              onBlur={passwordField.onBlur}
+              onChangeText={(value) => {
+                setPassword(value);
+                setFormError(null);
+              }}
               placeholder="Password"
               placeholderTextColor={colors.backgroundWhite80}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoCorrect={false}
             />
-            <Button variant="text" activeOpacity={0.7}
+            <Button
+              variant="text"
+              activeOpacity={0.7}
               onPress={() => setShowPassword((prev) => !prev)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              {showPassword ? <EyeIcon width={20} height={20} color={colors.backgroundWhite80} /> :
-                <EyeOffIcon width={20} height={20} color={colors.backgroundWhite80} />}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              {showPassword ? (
+                <EyeIcon
+                  width={20}
+                  height={20}
+                  color={colors.backgroundWhite80}
+                />
+              ) : (
+                <EyeOffIcon
+                  width={20}
+                  height={20}
+                  color={colors.backgroundWhite80}
+                />
+              )}
             </Button>
           </View>
         </View>
+        <FieldError dark field={passwordField} />
       </View>
 
       <Link href="/(auth)/forgot-password" asChild>
@@ -123,10 +160,16 @@ export const SignInScreen = () => {
           variant="text"
           activeOpacity={0.7}
         >
-          <TextField style={styles.forgotPasswordText}>Forgot the password</TextField>
+          <TextField style={styles.forgotPasswordText}>
+            Forgot the password
+          </TextField>
         </Button>
       </Link>
-      {formError && <TextField style={styles.errorText} variant="error">{formError}</TextField>}
+      {formError && (
+        <TextField style={styles.errorText} variant="error">
+          {formError}
+        </TextField>
+      )}
 
       <Button
         variant="primary"
@@ -180,6 +223,6 @@ export const SignInScreen = () => {
           onPress={() => {}}
         />
       </View>
-    </ScrollView>
+    </FormScrollView>
   );
 };

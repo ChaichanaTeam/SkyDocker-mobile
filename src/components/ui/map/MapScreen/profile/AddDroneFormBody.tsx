@@ -1,15 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { Button } from "@/components/shared/ui/Button/Button";
-import { InputField } from "@/components/shared/ui/Input/InputField";
+import { ValidatedInput } from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
+import { droneSchema, getCategory } from "@/validators/drone.schema";
+import { wholeNumber } from "@/validators/common.schema";
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import { DroneSelect } from "@/components/ui/map/MapScreen/profile/DroneSelect";
 import { SpecInput } from "@/components/ui/map/MapScreen/profile/SpecInput";
 import { getApiErrorMessages } from "@/utils/apiErrorMessages";
 import { addMyDrone } from "@app/api/services/pilots.service";
-import type { DroneCategory, DroneModel } from "@app/api/types/pilots";
+import type { DroneModel } from "@app/api/types/pilots";
 import { droneStyles as styles } from "@components/ui/map/MapScreen/styles/DroneSheet.styles";
 import { profileStyles } from "@components/ui/map/MapScreen/styles/ProfileSheet.styles";
 
@@ -21,22 +24,6 @@ const EMPTY_CUSTOM = {
   max_range: "",
   speed: "",
 };
-
-// Class mark by take-off mass in grams. C4 and heavier is set by an admin.
-const CATEGORY_LIMITS: { below: number; category: DroneCategory }[] = [
-  { below: 250, category: "c0" },
-  { below: 900, category: "c1" },
-  { below: 4000, category: "c2" },
-  { below: 25000, category: "c3" },
-];
-
-const getCategory = (grams: number) =>
-  grams > 0
-    ? CATEGORY_LIMITS.find(({ below }) => grams < below)?.category
-    : undefined;
-
-const isPositiveInt = (value: string) =>
-  /^\d+$/.test(value) && Number(value) > 0;
 
 type Props = { models: DroneModel[]; onDone: () => void };
 
@@ -52,8 +39,10 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
-  const setField = (field: keyof typeof EMPTY_CUSTOM) => (value: string) =>
+  const setField = (field: keyof typeof EMPTY_CUSTOM) => (value: string) => {
+    setErrors([]);
     setCustom((current) => ({ ...current, [field]: value }));
+  };
 
   const manufacturers = [...new Set(models.map((m) => m.manufacturer))].sort();
   const modelOptions = models
@@ -61,59 +50,47 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
     .map((m) => ({ value: m.id, title: m.model_name }));
   const model = isCustom ? undefined : models.find((m) => m.id === modelId);
 
-  const massGrams = Number(mass);
-
-  const customModel = {
-    manufacturer: custom.manufacturer.trim(),
-    model_name: custom.model_name.trim(),
-    speed: Number(custom.speed),
-    mtom: Number(custom.mtom),
-    max_height: Number(custom.max_height),
-    max_range: Number(custom.max_range),
-  };
-  const weight = isCustom
-    ? customModel.mtom
-    : modified
-      ? massGrams
-      : (model?.mtom ?? 0);
-  const category = getCategory(weight);
-  const isCustomValid =
-    customModel.manufacturer !== "" &&
-    customModel.model_name !== "" &&
-    [custom.speed, custom.mtom, custom.max_height, custom.max_range].every(
-      isPositiveInt,
-    );
-
-  const canSubmit =
-    (isCustom ? isCustomValid : modelId !== null) &&
-    category !== undefined &&
-    serialNumber.trim() !== "" &&
-    (!modified || isPositiveInt(mass));
+  const lock = useRef(false);
+  const form = useFormValidation(
+    droneSchema(models, isCustom, modified),
+    isCustom
+      ? { ...custom, serialNumber }
+      : {
+          manufacturer: manufacturer ?? "",
+          modelId,
+          serialNumber,
+          mass: modified ? mass : undefined,
+        },
+  );
+  const category =
+    !isCustom && !modified
+      ? getCategory(model?.mtom ?? 0)
+      : getCategory(
+          wholeNumber("Weight").safeParse(isCustom ? custom.mtom : mass).data ??
+            0,
+        );
 
   const submit = async () => {
-    if (!canSubmit || category === undefined) return;
-
+    if (lock.current) return;
+    const payload = form.validate();
+    if (!payload) return;
+    lock.current = true;
     setSubmitting(true);
     setErrors([]);
     try {
-      await addMyDrone({
-        ...(isCustom
-          ? { custom_model: customModel }
-          : { model_id: modelId as number }),
-        serial_number: serialNumber.trim(),
-        category,
-        is_drone_modified: modified,
-        ...(modified ? { mtom_override: massGrams } : {}),
-      });
+      await addMyDrone(payload);
       onDone();
     } catch (e) {
       setErrors(getApiErrorMessages(e));
     } finally {
+      lock.current = false;
       setSubmitting(false);
     }
   };
 
   const toggleCustom = () => {
+    form.reset();
+    setErrors([]);
     setIsCustom((value) => !value);
     setModified(false);
   };
@@ -147,6 +124,7 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
       <TextField style={styles.specLabel}>{label}</TextField>
       {isCustom && field ? (
         <SpecInput
+          field={form.field(field)}
           value={custom[field]}
           onChangeText={setField(field)}
           placeholder={placeholder}
@@ -160,22 +138,24 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
   );
 
   return (
-    <View style={styles.form}>
+    <View pointerEvents={submitting ? "none" : "auto"} style={styles.form}>
       <TextField style={styles.label}>Drone manufacturer</TextField>
       {isCustom ? (
-        <InputField
+        <ValidatedInput
+          field={form.field("manufacturer")}
           style={styles.input}
           value={custom.manufacturer}
           onChangeText={setField("manufacturer")}
           placeholder="Manufacturer"
-          maxLength={255}
         />
       ) : (
         <DroneSelect
+          field={form.field("manufacturer")}
           value={manufacturer}
           options={manufacturers.map((name) => ({ value: name, title: name }))}
           placeholder="Manufacturer"
           onChange={(value) => {
+            setErrors([]);
             setManufacturer(value);
             if (value !== manufacturer) setModelId(null);
           }}
@@ -184,34 +164,42 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
 
       <TextField style={styles.label}>Drone model</TextField>
       {isCustom ? (
-        <InputField
+        <ValidatedInput
+          field={form.field("model_name")}
           style={styles.input}
           value={custom.model_name}
           onChangeText={setField("model_name")}
           placeholder="Model"
-          maxLength={255}
         />
       ) : (
         <DroneSelect
+          key={manufacturer}
+          field={form.field("modelId")}
           value={modelId}
           options={modelOptions}
           placeholder="Model"
           disabled={!manufacturer}
-          onChange={setModelId}
+          onChange={(id) => {
+            setErrors([]);
+            setModelId(id);
+          }}
         />
       )}
 
       {(isCustom || modelId !== null) && (
         <>
           <TextField style={styles.label}>Serial number</TextField>
-          <InputField
+          <ValidatedInput
+            field={form.field("serialNumber")}
             style={styles.input}
             value={serialNumber}
-            onChangeText={setSerialNumber}
+            onChangeText={(value) => {
+              setErrors([]);
+              setSerialNumber(value);
+            }}
             placeholder="Serial number"
             autoCapitalize="characters"
             autoCorrect={false}
-            maxLength={255}
           />
         </>
       )}
@@ -220,7 +208,15 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
         {modified ? (
           <View style={styles.spec}>
             <TextField style={styles.specLabel}>Weight</TextField>
-            <SpecInput value={mass} onChangeText={setMass} placeholder="g" />
+            <SpecInput
+              field={form.field("mass")}
+              value={mass}
+              onChangeText={(value) => {
+                setErrors([]);
+                setMass(value);
+              }}
+              placeholder="g"
+            />
           </View>
         ) : (
           renderSpec("Weight", model && `${model.mtom} g`, "mtom", "g")
@@ -249,16 +245,14 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
       {renderCheckbox(
         "Modified",
         modified,
-        () => setModified((value) => !value),
+        () => {
+          form.reset();
+          setErrors([]);
+          setModified((value) => !value);
+        },
         isCustom,
       )}
       {renderCheckbox("Custom", isCustom, toggleCustom)}
-
-      {weight > 0 && !category && (
-        <TextField style={profileStyles.errorText}>
-          Drones of 25 kg and more are categorised by an admin.
-        </TextField>
-      )}
 
       {errors.map((msg, i) => (
         <TextField key={i} style={profileStyles.errorText}>
@@ -271,7 +265,6 @@ export const AddDroneFormBody = ({ models, onDone }: Props) => {
         size="small"
         style={styles.done}
         onPress={submit}
-        disabled={!canSubmit}
         loading={submitting}
       />
     </View>

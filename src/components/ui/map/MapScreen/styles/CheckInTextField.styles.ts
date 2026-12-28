@@ -50,6 +50,7 @@ export const styles = StyleSheet.create({
     height: 44,
   },
   outlinedInputDark: {
+    backgroundColor: colors.backgroundMain,
     color: colors.text2,
   },
   outlinedInputLight: {

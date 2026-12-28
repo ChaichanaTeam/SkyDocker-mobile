@@ -1,26 +1,30 @@
-export type PasswordRequirement = {
-  label: string;
-  test: (password: string) => boolean;
-};
+import { z } from "zod";
 
-export const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
-  { label: "Password must be 8 characters long", test: (p) => p.length >= 8 },
+export const PASSWORD_REQUIREMENTS = [
+  { label: "At least 8 characters", schema: z.string().min(8) },
+  { label: "At least 1 symbol", schema: z.string().regex(/[\p{P}\p{S}]/u) },
+  { label: "At least 1 number", schema: z.string().regex(/[0-9]/) },
   {
-    label: "Password must have at least 1 symbol",
-    test: (p) => /[^A-Za-z0-9]/.test(p),
-  },
-  {
-    label: "Password must have at least 1 number",
-    test: (p) => /[0-9]/.test(p),
-  },
-  {
-    label: "Password must have at least 1 uppercase",
-    test: (p) => /[A-Z]/.test(p),
+    label: "At least 1 uppercase letter (A-Z)",
+    schema: z.string().regex(/[A-Z]/),
   },
 ];
 
-export function isPasswordValid(password: string): boolean {
-  return PASSWORD_REQUIREMENTS.every((requirement) =>
-    requirement.test(password),
-  );
-}
+export const passwordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(1, "Password is required.")
+      .refine(
+        (value) =>
+          PASSWORD_REQUIREMENTS.every(
+            ({ schema }) => schema.safeParse(value).success,
+          ),
+        "Meet all password requirements.",
+      ),
+    confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });

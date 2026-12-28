@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable } from "react-native";
 
 import { TextField } from "@/components/shared/ui/Text/TextField";
-import { useDocuments } from "@/hooks/useDocuments";
+import { useVerificationRequest } from "@/hooks/useDocuments";
 import { useProfile } from "@/hooks/useProfile";
 import { profileStyles as styles } from "@components/ui/map/MapScreen/styles/ProfileSheet.styles";
 
@@ -11,35 +11,44 @@ type Props = { onDone: () => void };
 
 export const AddDocumentForm = ({ onDone }: Props) => {
   const profileState = useProfile();
-  const documentsState = useDocuments();
+  const requestsState = useVerificationRequest();
 
-  if (profileState.loading || documentsState.loading)
+  if (profileState.loading || requestsState.loading)
     return <ActivityIndicator style={{ marginTop: 24 }} />;
 
-  const { data: profile, error: profileError, reload: reloadProfile } = profileState;
-  const { data: documents, error: documentsError, reload: reloadDocuments } = documentsState;
+  const {
+    data: profile,
+    error: profileError,
+    reload: reloadProfile,
+  } = profileState;
+  const {
+    data: requests,
+    error: requestsError,
+    reload: reloadRequests,
+  } = requestsState;
 
-  if (profileError || documentsError || !profile || !documents) {
+  if (profileError || requestsError || !profile || !requests) {
     return (
       <Pressable
         onPress={() => {
           reloadProfile();
-          reloadDocuments();
+          reloadRequests();
         }}
       >
         <TextField style={styles.emptyText}>
-          {profileError ?? documentsError ?? "Failed to load profile"}. Tap to
+          {profileError ?? requestsError ?? "Failed to load profile"}. Tap to
           retry
         </TextField>
       </Pressable>
     );
   }
 
-  return (
-    <AddDocumentFormBody
-      profile={profile}
-      documents={documents}
-      onDone={onDone}
-    />
-  );
+  if (requests.some((request) => request.status === "waiting"))
+    return (
+      <TextField style={styles.emptyText}>
+        A verification request is already pending.
+      </TextField>
+    );
+
+  return <AddDocumentFormBody profile={profile} onDone={onDone} />;
 };

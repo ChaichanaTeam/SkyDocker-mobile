@@ -1,25 +1,30 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 
 import { Button } from "@/components/shared/ui/Button/Button";
-import { InputField } from "@/components/shared/ui/Input/InputField";
+import {
+  FieldError,
+  invalidBorder,
+  ValidatedInput,
+} from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
+import {
+  availableDocuments,
+  documentSchema,
+  fileSchema,
+  type DocumentFile,
+} from "@/validators/document.schema";
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import { colors } from "@/theme";
 import { getApiErrorMessages } from "@/utils/apiErrorMessages";
-import {
-  ALLOWED_MIME_TYPES,
-  MAX_FILE_SIZE_BYTES,
-  PRIVILEGE_TYPES,
-} from "@/validators/types/documentTypes";
+import { ALLOWED_MIME_TYPES } from "@/validators/types/documentTypes";
 import {
   previewVerification,
   submitVerification,
 } from "@app/api/services/verification.service";
 import type {
-  PickedFile,
-  PilotDocument,
   PilotProfile,
   VerificationDocumentType,
 } from "@app/api/types/pilots";
@@ -31,23 +36,19 @@ type Props = { onDone: () => void };
 
 export const AddDocumentFormBody = ({
   profile,
-  documents,
   onDone,
-}: Props & { profile: PilotProfile; documents: PilotDocument[] }) => {
-  const needsPilotNumber = !profile.pilot_number;
-  const needsOperatorDocument = !documents.some(
-    (document) => document.document_type === "operator_number",
-  );
-
+}: Props & { profile: PilotProfile }) => {
+  const needsPilotNumber = !profile.pilot_number?.trim();
+  const documentOptions = availableDocuments(profile.pilot_number);
   const [fullname, setFullName] = useState(
-    `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() ?? "",
+    `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim(),
   );
   const [phone, setPhone] = useState(profile.phone_number ?? "");
   const [pilotNumber, setPilotNumber] = useState("");
   const [docType, setDocType] = useState<VerificationDocumentType | null>(
-    needsOperatorDocument ? "operator_number" : null,
+    needsPilotNumber ? "operator_number" : null,
   );
-  const [file, setFile] = useState<PickedFile | null>(null);
+  const [file, setFile] = useState<DocumentFile | null>(null);
   const [fileName, setFileName] = useState("");
   const [keepDocuments, setKeepDocuments] = useState(false);
 
@@ -55,80 +56,62 @@ export const AddDocumentFormBody = ({
   const [sent, setSent] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
-  // Until the operator number document is uploaded, only that type can be sent.
-  const documentOptions: VerificationDocumentType[] = needsOperatorDocument
-    ? ["operator_number"]
-    : PRIVILEGE_TYPES;
-
-  const separeteName = (fullName: string) => {
-    const parts = fullName.trim().split(/\s+/);
-
-    const firstName = parts[0] || "";
-    const lastName = parts.slice(1).join(" ");
-
-    return { firstName, lastName };
-  };
-
-  const { firstName, lastName } = separeteName(fullname);
-
+  const lock = useRef(false);
+  const [fileError, setFileError] = useState<string>();
+  const form = useFormValidation(
+    documentSchema(profile.pilot_number),
+    {
+      fullname,
+      phone,
+      pilotNumber: needsPilotNumber ? pilotNumber : undefined,
+      docType,
+      file,
+      fileName,
+      keepDocuments,
+    },
+  );
+  const fileField = form.field("file");
   const pickFile = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ALLOWED_MIME_TYPES,
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (result.canceled) return;
-
-    const asset = result.assets[0];
-    const mimeType = asset.mimeType ?? "";
-
-    if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
-      setErrors(["Only PDF, JPEG or PNG files are allowed"]);
-      return;
+    if (lock.current) return;
+    lock.current = true;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ALLOWED_MIME_TYPES,
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled) return;
+      const parsed = fileSchema.safeParse(result.assets[0]);
+      setErrors([]);
+      setFile(parsed.data ?? null);
+      setFileName(parsed.data?.name ?? "");
+      setFileError(parsed.error?.issues[0]?.message);
+      fileField.onBlur();
+    } catch {
+      setFile(null);
+      setFileName("");
+      setFileError("Could not read the file. Choose another file.");
+    } finally {
+      lock.current = false;
     }
-    if (asset.size && asset.size > MAX_FILE_SIZE_BYTES) {
-      setErrors(["File is larger than 10 MB"]);
-      return;
-    }
-
-    setErrors([]);
-    setFile({ uri: asset.uri, name: asset.name, mimeType });
-    setFileName(asset.name);
   };
-
-  const canSubmit =
-    !!docType &&
-    !!file &&
-    fullname.trim() !== "" &&
-    phone.trim() !== "" &&
-    (!needsPilotNumber || pilotNumber.trim() !== "");
 
   const submit = async () => {
-    if (!canSubmit || !docType || !file) return;
-
+    if (lock.current) return;
+    const data = form.validate();
+    if (!data) return;
+    lock.current = true;
     setSubmitting(true);
     setErrors([]);
     try {
-      const preview = await previewVerification({
-        first_name: firstName,
-        last_name: lastName,
-        phone_number: phone.trim(),
-        ...(needsPilotNumber ? { pilot_number: pilotNumber.trim() } : {}),
-        keep_documents: keepDocuments,
-        document_types: [docType],
-      });
-
-      await submitVerification(preview.verification_token, [
-        {
-          type: docType,
-          file: { ...file, name: fileName.trim() || file.name },
-        },
-      ]);
+      const preview = await previewVerification(data.preview);
+      await submitVerification(preview.verification_token, [data.item]);
 
       setSent(true);
     } catch (e) {
       setErrors(getApiErrorMessages(e));
     } finally {
+      lock.current = false;
       setSubmitting(false);
     }
   };
@@ -155,27 +138,39 @@ export const AddDocumentFormBody = ({
     <>
       <TextField style={styles.sectionTitle}>Documents</TextField>
 
-      <View style={styles.form}>
-        <InputField
+      <View pointerEvents={submitting ? "none" : "auto"} style={styles.form}>
+        <ValidatedInput
+          field={form.field("fullname")}
           style={styles.input}
           value={fullname}
-          onChangeText={setFullName}
+          onChangeText={(value) => {
+            setErrors([]);
+            setFullName(value);
+          }}
           placeholder="Full name"
           autoCapitalize="words"
         />
-        <InputField
+        <ValidatedInput
+          field={form.field("phone")}
           style={styles.input}
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={(value) => {
+            setErrors([]);
+            setPhone(value);
+          }}
           placeholder="Phone number"
           keyboardType="phone-pad"
         />
 
         {needsPilotNumber && (
-          <InputField
+          <ValidatedInput
+            field={form.field("pilotNumber")}
             style={styles.input}
             value={pilotNumber}
-            onChangeText={setPilotNumber}
+            onChangeText={(value) => {
+              setErrors([]);
+              setPilotNumber(value);
+            }}
             placeholder="Pilot number"
             autoCapitalize="none"
             autoCorrect={false}
@@ -183,13 +178,23 @@ export const AddDocumentFormBody = ({
         )}
 
         <DocumentTypeSelect
+          field={form.field("docType")}
           value={docType}
           options={documentOptions}
-          locked={needsOperatorDocument}
-          onChange={setDocType}
+          locked={needsPilotNumber}
+          onChange={(value) => {
+            setErrors([]);
+            setDocType(value);
+          }}
         />
 
-        <Pressable onPress={pickFile} style={styles.fileRow}>
+        <Pressable
+          onPress={pickFile}
+          style={[
+            styles.fileRow,
+            (fileError || fileField.error) && invalidBorder,
+          ]}
+        >
           <View style={styles.fileIconBox}>
             <Ionicons
               color={colors.pressableActive1}
@@ -203,11 +208,18 @@ export const AddDocumentFormBody = ({
           <Ionicons color="#9A9A9A" name="chevron-forward" size={18} />
         </Pressable>
 
+        <FieldError
+          field={{ ...fileField, error: fileError ?? fileField.error }}
+        />
         {file && (
-          <InputField
+          <ValidatedInput
+            field={form.field("fileName")}
             style={styles.input}
             value={fileName}
-            onChangeText={setFileName}
+            onChangeText={(value) => {
+              setErrors([]);
+              setFileName(value);
+            }}
             placeholder="File name"
             autoCapitalize="none"
             autoCorrect={false}
@@ -220,7 +232,10 @@ export const AddDocumentFormBody = ({
           </TextField>
           <Switch
             value={keepDocuments}
-            onValueChange={setKeepDocuments}
+            onValueChange={(value) => {
+              setErrors([]);
+              setKeepDocuments(value);
+            }}
             trackColor={{ true: colors.pressableActive1 }}
           />
         </View>
@@ -234,7 +249,6 @@ export const AddDocumentFormBody = ({
         <Button
           text="Send for review"
           onPress={submit}
-          disabled={!canSubmit}
           loading={submitting}
         />
       </View>

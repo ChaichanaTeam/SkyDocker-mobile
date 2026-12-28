@@ -1,9 +1,9 @@
+import { FormScrollView } from "@/components/shared/ui/FormField";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
   PanResponder,
-  ScrollView,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -202,7 +202,7 @@ export const ProfileSheet = ({
         </View>
       )}
 
-      <ScrollView
+      <FormScrollView
         automaticallyAdjustKeyboardInsets
         bounces={false}
         keyboardShouldPersistTaps="handled"
@@ -229,7 +229,7 @@ export const ProfileSheet = ({
           slide={slide}
           view={view}
         />
-      </ScrollView>
+      </FormScrollView>
     </Animated.View>
   );
 };

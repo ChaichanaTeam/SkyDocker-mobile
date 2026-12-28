@@ -1,3 +1,4 @@
+import { wholeNumber } from "./common.schema";
 import type {
   CheckInCollection,
   CheckInFeature,
@@ -18,10 +19,8 @@ import {
   COORDINATE_LIMITS,
   COUNTRY_TAG_PATTERN,
   CUSTOM_DRONE_MODEL,
-  MAX_ENTITY_ID,
   MIN_ENTITY_ID,
   PREVIEW_EXPIRY_MARGIN_MS,
-  WHOLE_NUMBER_PATTERN,
 } from "./constants/checkIn";
 import type {
   CheckInPoint,
@@ -34,7 +33,9 @@ import { z } from "zod";
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const id = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= MIN_ENTITY_ID;
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value >= MIN_ENTITY_ID;
 const tag = (value: unknown): value is string =>
   typeof value === "string" && COUNTRY_TAG_PATTERN.test(value);
 const checkInStatus = (value: unknown): value is CheckInStatus =>
@@ -43,19 +44,89 @@ const checkInStatus = (value: unknown): value is CheckInStatus =>
 const invalid = (): never => {
   throw new Error("The server returned invalid check-in data.");
 };
-const bounded = (
-  value: string,
-  min: number,
-  max: number,
-  name: string,
-): number => {
-  if (!WHOLE_NUMBER_PATTERN.test(value.trim()))
-    throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max)
-    throw new Error(`${name} must be from ${min} to ${max}.`);
-  return parsed;
+
+const flightNumber = (key: keyof typeof CHECK_IN_LIMITS, limit?: number) => {
+  const { min, max } = CHECK_IN_LIMITS[key];
+  const unit = key === "weight" ? " g" : key === "duration" ? " min" : " m";
+  return wholeNumber(
+    key[0].toUpperCase() + key.slice(1),
+    min,
+    Math.min(max, limit ?? max),
+    unit,
+  );
 };
+
+export function draftRadius(range: string, drone?: DroneOption) {
+  return flightNumber("range", drone?.maxRangeM).safeParse(range).data ?? null;
+}
+
+export function checkInSchema(
+  drones: DroneOption[],
+  privileges: string[],
+  missions: MissionOption[],
+) {
+  return z
+    .object({
+      drone: z.string(),
+      mission: z.string(),
+      weight: z.string(),
+      category: z.string(),
+      height: z.string(),
+      range: z.string(),
+      duration: z.string(),
+    })
+    .transform((values, ctx) => {
+      const drone = drones.find(
+        (item) => id(item.id) && String(item.id) === values.drone,
+      );
+      const custom = values.drone === "custom";
+      const mission = missions.find(
+        (item) => id(item.id) && String(item.id) === values.mission,
+      );
+      const issue = (key: keyof CheckInDraftValues, message: string) =>
+        ctx.addIssue({ code: "custom", path: [key], message });
+      if (
+        values.mission &&
+        (!mission ||
+          (mission.droneId !== null && mission.droneId !== drone?.id))
+      )
+        issue("mission", "Select a compatible mission.");
+      if (!drone && !custom) issue("drone", "Select one of your drones.");
+      const parse = (key: keyof typeof CHECK_IN_LIMITS, limit?: number) => {
+        const result = flightNumber(key, limit).safeParse(values[key]);
+        if (!result.success) {
+          issue(key, result.error.issues[0].message);
+          return z.NEVER;
+        }
+        return result.data;
+      };
+      const weight = custom ? parse("weight") : undefined;
+      if (values.mission) return { drone, weight, mission, flight: undefined };
+      const height = parse("height", drone?.maxHeightM);
+      const category = values.category.toLowerCase();
+      if (!privileges.includes(category))
+        issue("category", "Select an available flying category.");
+      const range = parse("range", drone?.maxRangeM);
+      const duration = parse("duration");
+      return {
+        drone,
+        weight,
+        mission: undefined,
+        flight: { height, category, range, duration },
+      };
+    });
+}
+
+export function validatePoint(point: CheckInPoint) {
+  if (
+    !Number.isFinite(point.longitude) ||
+    Math.abs(point.longitude) > COORDINATE_LIMITS.longitude ||
+    !Number.isFinite(point.latitude) ||
+    Math.abs(point.latitude) > COORDINATE_LIMITS.latitude
+  )
+    throw new Error("Current GPS coordinates are invalid.");
+}
+
 export const buildPreviewRequest = (
   values: CheckInDraftValues,
   point: CheckInPoint,
@@ -64,60 +135,20 @@ export const buildPreviewRequest = (
   privileges: string[],
   missions: MissionOption[],
 ): CheckInPreviewRequest => {
+  validatePoint(point);
   if (!tag(countryTag))
     throw new Error("This country is not supported for check-ins.");
-  if (
-    !Number.isFinite(point.longitude) ||
-    Math.abs(point.longitude) > COORDINATE_LIMITS.longitude ||
-    !Number.isFinite(point.latitude) ||
-    Math.abs(point.latitude) > COORDINATE_LIMITS.latitude
-  )
-    throw new Error("Current GPS coordinates are invalid.");
-  const droneId = bounded(values.drone, MIN_ENTITY_ID, MAX_ENTITY_ID, "Drone");
-  const selectedDrone = drones.find((drone) => drone.id === droneId);
-  if (!selectedDrone) throw new Error("Select one of your drones.");
-  const base = {
-    country_tag: countryTag,
-    home_point: { lon: point.longitude, lat: point.latitude },
-  };
-  if (values.mission) {
-    const missionId = bounded(
-      values.mission,
-      MIN_ENTITY_ID,
-      MAX_ENTITY_ID,
-      "Mission",
-    );
-    const mission = missions.find((item) => item.id === missionId);
-    if (!mission) throw new Error("Select one of your missions.");
-    if (mission.droneId !== null && mission.droneId !== droneId)
-      throw new Error("This mission belongs to another drone.");
-    return { ...base, drone_id: droneId, mission_id: missionId };
-  }
-  const category = values.category.toLowerCase();
-  if (!privileges.includes(category))
-    throw new Error("Select a valid flying category.");
+  const result = checkInSchema(drones, privileges, missions).safeParse(values);
+  if (!result.success) throw new Error(result.error.issues[0].message);
+  const { drone, mission, flight } = result.data;
+  if (!drone) throw new Error("Select one of your drones.");
+  const base = { country_tag: countryTag, drone_id: drone.id };
+  if (mission) return { ...base, mission_id: mission.id };
+  if (!flight) throw new Error("Select a compatible mission.");
   return {
     ...base,
-    drone_id: droneId,
-    category,
-    height: bounded(
-      values.height,
-      CHECK_IN_LIMITS.height.min,
-      Math.min(CHECK_IN_LIMITS.height.max, selectedDrone.maxHeightM),
-      "Height",
-    ),
-    range: bounded(
-      values.range,
-      CHECK_IN_LIMITS.range.min,
-      Math.min(CHECK_IN_LIMITS.range.max, selectedDrone.maxRangeM),
-      "Range",
-    ),
-    duration: bounded(
-      values.duration,
-      CHECK_IN_LIMITS.duration.min,
-      CHECK_IN_LIMITS.duration.max,
-      "Duration",
-    ),
+    home_point: { lon: point.longitude, lat: point.latitude },
+    ...flight,
   };
 };
 
@@ -129,12 +160,7 @@ export const buildCustomDroneCreateRequest = (
     manufacturer: CUSTOM_DRONE_MODEL.manufacturer,
     model_name: CUSTOM_DRONE_MODEL.model_name,
     speed: CUSTOM_DRONE_MODEL.speed,
-    mtom: bounded(
-      weight,
-      CHECK_IN_LIMITS.weight.min,
-      CHECK_IN_LIMITS.weight.max,
-      "Weight",
-    ),
+    mtom: flightNumber("weight").parse(weight),
     max_height: CUSTOM_DRONE_MODEL.max_height,
     max_range: CUSTOM_DRONE_MODEL.max_range,
   },
@@ -193,7 +219,7 @@ export const parsePrivileges = (value: unknown): string[] => {
         !(item.expires_at === null || typeof item.expires_at === "string")
       )
         return invalid();
-      return item.flying_privilege;
+      return item.flying_privilege.toLowerCase();
     })
     .filter((privilege) => privilege !== "unknown");
 };
@@ -215,6 +241,8 @@ export const parseMissions = (value: unknown): MissionOption[] => {
     const properties = feature.properties;
     const missionId = properties.id;
     if (!id(missionId)) return invalid();
+    if (properties.drone_id != null && !id(properties.drone_id))
+      return invalid();
     const droneId = id(properties.drone_id) ? properties.drone_id : null;
     const label =
       typeof properties.name === "string" && properties.name.trim()
@@ -267,6 +295,7 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     typeof p.status !== "string" ||
     typeof p.contact !== "string" ||
     typeof p.range !== "number" ||
+    !(p.range > 0) ||
     typeof p.height !== "number" ||
     typeof p.time !== "number" ||
     typeof p.start_at !== "string" ||
@@ -295,10 +324,15 @@ export const parseActiveCheckIn = (value: unknown): ActiveCheckIn => {
   if (
     !id(p.id) ||
     !id(p.drone_id) ||
-    !(p.mission_id === null || p.mission_id === undefined || id(p.mission_id)) ||
+    !(
+      p.mission_id === null ||
+      p.mission_id === undefined ||
+      id(p.mission_id)
+    ) ||
     !tag(p.country_tag) ||
     typeof p.status !== "string" ||
     typeof p.range !== "number" ||
+    !(p.range > 0) ||
     typeof p.height !== "number" ||
     typeof p.time !== "number" ||
     typeof p.starts_at !== "string" ||

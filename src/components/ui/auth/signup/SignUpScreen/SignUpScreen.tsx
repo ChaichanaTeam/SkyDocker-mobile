@@ -1,3 +1,6 @@
+import { signUpSchema } from "@/validators/auth.schema";
+import { FieldError, FormScrollView } from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
 import { SocialButton } from "@/components/shared/auth/SocialButton";
 import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
@@ -6,25 +9,38 @@ import { TextField } from "@/components/shared/ui/Text/TextField";
 import { colors } from "@/theme";
 import { useSignUp } from "@app/api/context/SignUpContext";
 import { icons } from "@assets/icons";
-import { router } from "expo-router";
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useState, useCallback } from "react";
+import { View } from "react-native";
 export const SignUpScreen = () => {
   const [email, setEmail] = useState("");
-  const { setEmail: saveEmail, isSubmitting } = useSignUp();
+  const {
+    setEmail: saveEmail,
+    isSubmitting,
+    error,
+    reset,
+    clearError,
+  } = useSignUp();
+  const form = useFormValidation(signUpSchema, { email });
+  const field = form.field("email");
+  useFocusEffect(
+    useCallback(() => {
+      reset();
+    }, [reset]),
+  );
 
   const handleSignUp = async () => {
-    if (!email.trim()) return;
+    const data = form.validate();
+    if (!data || isSubmitting) return;
     try {
-      await saveEmail(email.trim());
+      await saveEmail(data.email);
       router.push("/(auth)/confirm-email");
     } catch {}
   };
   return (
-    <ScrollView
+    <FormScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
     >
       <TextField style={styles.title} variant="title">
         Sign Up
@@ -34,7 +50,9 @@ export const SignUpScreen = () => {
       </TextField>
 
       <View style={styles.inputWrapper}>
-        <View style={styles.container}>
+        <View
+          style={[styles.container, field.error && styles.containerInvalid]}
+        >
           <TextField style={styles.label} variant="label">
             Email
           </TextField>
@@ -42,7 +60,12 @@ export const SignUpScreen = () => {
           <InputField
             style={styles.emailInput}
             value={email}
-            onChangeText={setEmail}
+            editable={!isSubmitting}
+            onBlur={field.onBlur}
+            onChangeText={(value) => {
+              clearError();
+              setEmail(value);
+            }}
             placeholder="name@example.com"
             placeholderTextColor={colors.backgroundWhite80}
             keyboardType="email-address"
@@ -50,17 +73,23 @@ export const SignUpScreen = () => {
             autoCorrect={false}
           />
         </View>
+        <FieldError dark field={field} />
+        {error && (
+          <TextField style={styles.errorText}>
+            {error.message}
+          </TextField>
+        )}
       </View>
 
       <TextField style={styles.hint} variant="hint">
-        We will send a confirmation link to your email
+        We will send a confirmation code to your email
       </TextField>
 
       <Button
         variant="primary"
         size="large"
         onPress={handleSignUp}
-        disabled={!email.trim() || isSubmitting}
+        loading={isSubmitting}
         text="Sign Up"
       />
 
@@ -80,6 +109,6 @@ export const SignUpScreen = () => {
           onPress={() => {}}
         />
       </View>
-    </ScrollView>
+    </FormScrollView>
   );
 };

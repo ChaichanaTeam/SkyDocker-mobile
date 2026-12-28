@@ -1,3 +1,4 @@
+import type { ValidationField } from "@/hooks/useFormValidation";
 import type { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import type { KeyboardTypeOptions } from "react-native";
@@ -48,11 +49,7 @@ export type DroneInfoSheetProps = {
 
 export type CheckInDropdownFieldKey = "mission" | "drone" | "category";
 export type CheckInFormFieldKey =
-  | "category"
-  | "duration"
-  | "height"
-  | "range"
-  | "weight";
+  "category" | "duration" | "height" | "range" | "weight";
 
 export type CheckInFormField = {
   key: CheckInFormFieldKey;
@@ -91,6 +88,7 @@ export type ActiveCheckInProps = {
 };
 
 export type CheckInTextFieldProps = {
+  validation: ValidationField;
   appearance: MapAppearance;
   field: CheckInFormField;
   isCompact: boolean;
@@ -100,6 +98,7 @@ export type CheckInTextFieldProps = {
 };
 
 export type CheckInDropdownProps = {
+  validation: ValidationField;
   appearance: MapAppearance;
   disabled?: boolean;
   field: CheckInDropdownField;

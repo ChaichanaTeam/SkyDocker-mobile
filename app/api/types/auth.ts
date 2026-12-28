@@ -44,7 +44,6 @@ export type RegistrationStep = "email" | "otp" | "password";
 
 export interface RegistrationDraft {
   email?: string;
-  otp?: string;
   verify_token?: string;
   registration_token?: string;
 }

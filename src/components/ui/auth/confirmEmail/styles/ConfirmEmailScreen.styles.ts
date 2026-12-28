@@ -7,7 +7,7 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.backgroundMain,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 30,
     paddingTop: Platform.OS === "android" ? 72 : 84,
     paddingBottom: 62,

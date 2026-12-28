@@ -1,4 +1,4 @@
-import { VerificationDocumentType } from "@app/api/types/pilots";
+import type { VerificationDocumentType } from "@app/api/types/pilots";
 
 export const DOCUMENT_TYPE_TITLES: Record<VerificationDocumentType, string> = {
   privilege_a1: "Pilot license A1",

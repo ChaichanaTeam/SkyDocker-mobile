@@ -21,110 +21,78 @@ const toApiError = (e: unknown): ApiError =>
     : {
         kind: "invalid-response",
         status: 0,
-        message: "Unknown error",
+        message: e instanceof Error ? e.message : "Unknown error",
       };
 
 export const SignUpProvider = ({ children }: { children: ReactNode }) => {
   const [step, setStep] = useState<RegistrationStep>("email");
   const [draft, setDraft] = useState<RegistrationDraft>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const isRegistrationSubmittingRef = useRef(false);
+  const busy = useRef(false);
   const [error, setError] = useState<ApiError | null>(null);
 
-  const setEmail = useCallback(async (email: string) => {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const { token } = await requestOtp(email);
-      setDraft((prev) => ({ ...prev, email, verify_token: token }));
-      setStep("otp");
-    } catch (e) {
-      const apiError = toApiError(e);
-      setError(apiError);
-      throw apiError;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
+  const clearError = useCallback(() => setError(null), []);
+  const reset = useCallback(() => {
+    setStep("email");
+    setDraft({});
+    clearError();
+  }, [clearError]);
 
-  const confirmOtp = useCallback(
-    async (otp: string) => {
-      if (!draft.verify_token) {
-        const tokenError: ApiError = {
-          kind: "configuration",
-          status: 0,
-          message: "Verify token is missing",
-        };
-        setError(tokenError);
-        throw tokenError;
-      }
+  const run = useCallback(
+    async (action: () => Promise<void>) => {
+      if (busy.current) throw new Error("Please wait.");
+      busy.current = true;
       setIsSubmitting(true);
-      setError(null);
+      clearError();
       try {
-        const res = await verifyOtp(otp, draft.verify_token);
-        setDraft((prev) => ({
-          ...prev,
-          otp,
-          registration_token: res.token,
-        }));
-        setStep("password");
+        await action();
       } catch (e) {
-        const apiError = toApiError(e);
-        setError(apiError);
-        throw apiError;
+        const error = toApiError(e);
+        setError(error);
+        throw error;
       } finally {
+        busy.current = false;
         setIsSubmitting(false);
       }
     },
-    [draft.verify_token],
+    [clearError],
+  );
+
+  const setEmail = useCallback(
+    (email: string) =>
+      run(async () => {
+        const { token } = await requestOtp(email);
+        setDraft({ email, verify_token: token });
+        setStep("otp");
+      }),
+    [run],
   );
 
   const resendOtp = useCallback(async () => {
-    if (!draft.email) return;
+    if (!draft.email || step !== "otp") throw new Error("Request a new code.");
+    await setEmail(draft.email);
+  }, [draft.email, step, setEmail]);
 
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const { token } = await requestOtp(draft.email);
-      setDraft((prev) => ({ ...prev, verify_token: token }));
-    } catch (e) {
-      const apiError = toApiError(e);
-      setError(apiError);
-      throw apiError;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [draft.email]);
+  const confirmOtp = useCallback(
+    (otp: string) =>
+      run(async () => {
+        if (!draft.verify_token || step !== "otp")
+          throw new Error("Request a new code.");
+        const { token } = await verifyOtp(otp, draft.verify_token);
+        setDraft({ email: draft.email, registration_token: token });
+        setStep("password");
+      }),
+    [draft, step, run],
+  );
 
   const submitRegistration = useCallback(
-    async (password: string) => {
-      if (!draft.registration_token) {
-        const tokenError: ApiError = {
-          kind: "configuration",
-          status: 0,
-          message: "Registration token is missing",
-        };
-        setError(tokenError);
-        throw tokenError;
-      }
-
-      if (isRegistrationSubmittingRef.current) return;
-
-      isRegistrationSubmittingRef.current = true;
-      setIsSubmitting(true);
-      setError(null);
-      try {
+    (password: string) =>
+      run(async () => {
+        if (!draft.registration_token || step !== "password")
+          throw new Error("Confirm your email first.");
         await signup(password, draft.registration_token);
-      } catch (e) {
-        const apiError = toApiError(e);
-        setError(apiError);
-        throw apiError;
-      } finally {
-        isRegistrationSubmittingRef.current = false;
-        setIsSubmitting(false);
-      }
-    },
-    [draft.registration_token],
+      }),
+    [draft, step, run],
   );
 
   const value = useMemo<SignUpContextValue>(
@@ -137,6 +105,8 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       submitRegistration,
       confirmOtp,
       resendOtp,
+      clearError,
+      reset,
     }),
     [
       step,
@@ -147,6 +117,8 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       submitRegistration,
       confirmOtp,
       resendOtp,
+      clearError,
+      reset,
     ],
   );
 

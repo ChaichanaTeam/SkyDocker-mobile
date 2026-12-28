@@ -1,3 +1,4 @@
+import { FieldError, invalidBorder } from "@/components/shared/ui/FormField";
 import { Ionicons } from "@expo/vector-icons";
 import { ScrollView, TouchableOpacity, View } from "react-native";
 
@@ -9,6 +10,7 @@ import { styles } from "./styles/CheckInDropdown.styles";
 import type { CheckInDropdownProps } from "./types/types";
 
 export const CheckInDropdown = ({
+  validation,
   appearance,
   disabled = false,
   field,
@@ -33,14 +35,11 @@ export const CheckInDropdown = ({
     : undefined;
   const displayValue =
     selectedOption?.label ??
-    (value.length > 0 ? value : field.placeholder ?? "");
+    (value.length > 0 ? value : (field.placeholder ?? ""));
 
   return (
     <View
-      style={[
-        styles.dropdownRoot,
-        isOpen ? styles.dropdownRootOpen : null,
-      ]}
+      style={[styles.dropdownRoot, isOpen ? styles.dropdownRootOpen : null]}
     >
       <TextField color={textColor} style={styles.fieldLabel} variant="label">
         {field.label}
@@ -57,6 +56,7 @@ export const CheckInDropdown = ({
             backgroundColor: surfaceColor,
             borderColor,
           },
+          validation.error && invalidBorder,
         ]}
       >
         <TextField
@@ -73,6 +73,7 @@ export const CheckInDropdown = ({
         ) : null}
       </TouchableOpacity>
 
+      <FieldError field={validation} dark={appearance !== "light"} />
       {isOpen ? (
         <View
           style={[

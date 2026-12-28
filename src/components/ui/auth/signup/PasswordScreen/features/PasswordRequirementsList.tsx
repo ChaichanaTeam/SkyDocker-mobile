@@ -13,7 +13,7 @@ export const PasswordRequirementList = ({ password, style }: Props) => {
   return (
     <View style={[styles.requirementsList, style]}>
       {PASSWORD_REQUIREMENTS.map((requirement) => {
-        const passed = requirement.test(password);
+        const passed = requirement.schema.safeParse(password).success;
 
         return (
           <View key={requirement.label} style={styles.requirementRow}>

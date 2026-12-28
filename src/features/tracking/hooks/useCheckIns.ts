@@ -30,6 +30,8 @@ import type { UserCoordinates } from "@features/tracking/types/types";
 import {
   buildCustomDroneCreateRequest,
   buildPreviewRequest,
+  checkInSchema,
+  validatePoint,
   previewIsValid,
 } from "@validators/checkIn.schema";
 
@@ -166,6 +168,10 @@ export const useCheckIns = (
         throw new Error(
           "Add a phone number to your pilot profile before check-in.",
         );
+      const parsed = checkInSchema(drones, privileges, missions).safeParse(
+        values,
+      );
+      if (!parsed.success) throw new Error(parsed.error.issues[0].message);
       lock.current = true;
       setMutation("preview");
       setError(null);
@@ -173,12 +179,19 @@ export const useCheckIns = (
       const previewRevision = revision.current;
       let createStarted = false;
       try {
+        const point = await getFreshCoordinates();
+        if (previewRevision !== revision.current) return;
+        validatePoint(point);
+        const [country, supported] = await Promise.all([
+          resolveCountry(point.longitude, point.latitude),
+          fetchSupportedCountries(),
+        ]);
+        if (!supported.includes(country))
+          throw new Error(`Check-ins are not available in ${country}.`);
+        if (previewRevision !== revision.current) return;
         let previewValues = values;
         let previewDrones = drones;
         if (values.drone === "custom") {
-          if (!privileges.includes(values.category.toLowerCase())) {
-            throw new Error("Select a valid flying category.");
-          }
           const savedDrone =
             customDrone.current?.weight === values.weight &&
             drones.some((drone) => drone.id === customDrone.current?.drone.id)
@@ -206,13 +219,7 @@ export const useCheckIns = (
           ];
           onCustomDroneCreated?.(savedDrone);
         }
-        const point = await getFreshCoordinates();
-        const [country, supported] = await Promise.all([
-          resolveCountry(point.longitude, point.latitude),
-          fetchSupportedCountries(),
-        ]);
-        if (!supported.includes(country))
-          throw new Error(`Check-ins are not available in ${country}.`);
+        if (previewRevision !== revision.current) return;
         const request = buildPreviewRequest(
           previewValues,
           point,
@@ -221,9 +228,9 @@ export const useCheckIns = (
           privileges,
           missions,
         );
+        const receivedAt = Date.now();
         const response = await previewCheckIn(request);
         if (previewRevision !== revision.current) return;
-        const receivedAt = Date.now();
         if (!previewIsValid({ ...response, receivedAt }, Date.now())) {
           throw new Error("Preview expired. Please try again.");
         }
@@ -236,6 +243,7 @@ export const useCheckIns = (
         setActiveMissionId("mission_id" in request ? request.mission_id : null);
         onChanged();
       } catch (caught) {
+        if (!createStarted && previewRevision !== revision.current) return;
         if (createStarted && isAmbiguousCreateFailure(caught)) {
           try {
             const current = await reconcileActive();

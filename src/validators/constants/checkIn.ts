@@ -3,9 +3,7 @@ import { CHECK_IN_STATUSES } from "@app/api/constants/checkIn";
 export { CHECK_IN_STATUSES };
 
 export const COUNTRY_TAG_PATTERN = /^[A-Z]{2}$/;
-export const WHOLE_NUMBER_PATTERN = /^[1-9]\d*$/;
 export const MIN_ENTITY_ID = 1;
-export const MAX_ENTITY_ID = Number.MAX_SAFE_INTEGER;
 export const COORDINATE_LIMITS = {
   longitude: 180,
   latitude: 90,

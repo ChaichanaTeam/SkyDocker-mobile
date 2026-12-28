@@ -1,19 +1,27 @@
 import { useState } from "react";
 
-import { InputField } from "@/components/shared/ui/Input/InputField";
+import { ValidatedInput } from "@/components/shared/ui/FormField";
+import type { ValidationField } from "@/hooks/useFormValidation";
 import { droneStyles as styles } from "@components/ui/map/MapScreen/styles/DroneSheet.styles";
 
 type Props = {
+  field: ValidationField;
   value: string;
   placeholder?: string;
   onChangeText: (value: string) => void;
 };
 
-export const SpecInput = ({ value, placeholder, onChangeText }: Props) => {
+export const SpecInput = ({
+  field,
+  value,
+  placeholder,
+  onChangeText,
+}: Props) => {
   const [focused, setFocused] = useState(false);
 
   return (
-    <InputField
+    <ValidatedInput
+      field={field}
       style={styles.specInput}
       value={value}
       onChangeText={onChangeText}
