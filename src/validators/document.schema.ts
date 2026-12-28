@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { requiredText } from "./common.schema";
-import { MAX_FILE_SIZE_BYTES, PRIVILEGE_TYPES } from "./types/documentTypes";
+import {
+  ALLOWED_MIME_TYPES,
+  MAX_FILE_SIZE_BYTES,
+  PRIVILEGE_TYPES,
+} from "./types/documentTypes";
 import type { VerificationDocumentType } from "@app/api/types/pilots";
 
 const fullName = z
@@ -9,7 +13,7 @@ const fullName = z
   .transform((value) => value.replace(/\s+/g, " "))
   .refine(
     (value) =>
-      /^[\p{L}][\p{L}\p{M}]*(?:[ '’ʼ-]\p{L}[\p{L}\p{M}]*)+$/u.test(value) &&
+      /^\p{L}[\p{L}\p{M}]*(?:(?:\.[ '’ʼ-]?|[ '’ʼ-])\p{L}[\p{L}\p{M}]*)+\.?$/u.test(value) &&
       value.includes(" "),
     "Enter your first and last name.",
   )
@@ -36,21 +40,21 @@ const extensions = new Map([
   ["jpeg", "image/jpeg"],
   ["png", "image/png"],
 ]);
-const validName = (name: string, mime: string) => {
-  const dot = name.lastIndexOf(".");
-  return (
-    dot > 0 &&
-    !!name.slice(0, dot).replace(/[. ]/g, "") &&
-    !/[\p{Cc}\\/]/u.test(name) &&
-    extensions.get(name.slice(dot + 1).toLowerCase()) === mime
-  );
+const withExtension = (name: string, mime: string) => {
+  if (extensions.get(name.slice(name.lastIndexOf(".") + 1).toLowerCase()) === mime)
+    return name;
+  const extension = [...extensions].find(([, type]) => type === mime)?.[0];
+  return name + "." + extension;
 };
+const validName = (name: string) =>
+  !!name.slice(0, name.lastIndexOf(".")).replace(/[. ]/g, "") &&
+  !/[\p{Cc}\\/]/u.test(name);
 export const fileSchema = z
   .object(
     {
       uri: z.string().min(1, "Select a file."),
       name: z.string(),
-      mimeType: z.string("Choose PDF, JPEG or PNG."),
+      mimeType: z.enum(ALLOWED_MIME_TYPES, "Choose PDF, JPEG or PNG."),
       size: z
         .int("Cannot verify file size.")
         .positive("The file is empty.")
@@ -58,19 +62,23 @@ export const fileSchema = z
     },
     { error: "Select a file." },
   )
-  .refine(
-    (file) => validName(file.name, file.mimeType),
-    "Choose a PDF, JPEG or PNG with a matching file name.",
-  );
+  .transform((file) => ({
+    ...file,
+    name: withExtension(file.name.trim(), file.mimeType),
+  }))
+  .refine((file) => validName(file.name), "Choose a file with a valid name.");
 export type DocumentFile = z.infer<typeof fileSchema>;
 
 export const availableDocuments = (
-  pilotNumber: string | null,
+  hasOperatorDocument: boolean,
 ): VerificationDocumentType[] =>
-  pilotNumber?.trim() ? PRIVILEGE_TYPES : ["operator_number"];
+  hasOperatorDocument ? PRIVILEGE_TYPES : ["operator_number"];
 
-export function documentSchema(number: string | null) {
-  const options = availableDocuments(number);
+export function documentSchema(
+  number: string | null,
+  hasOperatorDocument: boolean,
+) {
+  const options = availableDocuments(hasOperatorDocument);
   return z
     .object({
       fullname: fullName,
@@ -86,10 +94,10 @@ export function documentSchema(number: string | null) {
     .refine(
       ({ fileName, file }) =>
         !/\p{Cc}/u.test(fileName) &&
-        validName(fileName.trim() || file.name, file.mimeType),
+        validName(withExtension(fileName.trim() || file.name, file.mimeType)),
       {
         path: ["fileName"],
-        message: "Use a valid name and matching extension.",
+        message: "Use a valid file name.",
         when: ({ value }) =>
           z.object({ file: fileSchema, fileName: z.string() }).safeParse(value)
             .success,
@@ -105,7 +113,10 @@ export function documentSchema(number: string | null) {
         fileName,
         keepDocuments,
       }) => {
-        const name = fileName.trim() || file.name;
+        const name = withExtension(
+          fileName.trim() || file.name,
+          file.mimeType,
+        );
         return {
           preview: {
             ...fullname,

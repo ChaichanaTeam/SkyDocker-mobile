@@ -7,7 +7,7 @@ import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
 import { colors } from "@/theme";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { icons } from "@assets/icons";
 import { router, useFocusEffect } from "expo-router";
 import { useState, useCallback } from "react";

@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable } from "react-native";
 
 import { TextField } from "@/components/shared/ui/Text/TextField";
-import { useVerificationRequest } from "@/hooks/useDocuments";
+import { useDocuments, useVerificationRequest } from "@/hooks/useDocuments";
 import { useProfile } from "@/hooks/useProfile";
 import { profileStyles as styles } from "@components/ui/map/MapScreen/styles/ProfileSheet.styles";
 
@@ -11,9 +11,10 @@ type Props = { onDone: () => void };
 
 export const AddDocumentForm = ({ onDone }: Props) => {
   const profileState = useProfile();
+  const documentsState = useDocuments();
   const requestsState = useVerificationRequest();
 
-  if (profileState.loading || requestsState.loading)
+  if (profileState.loading || documentsState.loading || requestsState.loading)
     return <ActivityIndicator style={{ marginTop: 24 }} />;
 
   const {
@@ -22,22 +23,29 @@ export const AddDocumentForm = ({ onDone }: Props) => {
     reload: reloadProfile,
   } = profileState;
   const {
+    data: documents,
+    error: documentsError,
+    reload: reloadDocuments,
+  } = documentsState;
+  const {
     data: requests,
     error: requestsError,
     reload: reloadRequests,
   } = requestsState;
 
-  if (profileError || requestsError || !profile || !requests) {
+  const error = profileError ?? documentsError ?? requestsError;
+
+  if (error || !profile || !documents || !requests) {
     return (
       <Pressable
         onPress={() => {
           reloadProfile();
+          reloadDocuments();
           reloadRequests();
         }}
       >
         <TextField style={styles.emptyText}>
-          {profileError ?? requestsError ?? "Failed to load profile"}. Tap to
-          retry
+          {error ?? "Failed to load profile"}. Tap to retry
         </TextField>
       </Pressable>
     );
@@ -50,5 +58,13 @@ export const AddDocumentForm = ({ onDone }: Props) => {
       </TextField>
     );
 
-  return <AddDocumentFormBody profile={profile} onDone={onDone} />;
+  return (
+    <AddDocumentFormBody
+      profile={profile}
+      hasOperatorDocument={documents.some(
+        (document) => document.document_type === "operator_number",
+      )}
+      onDone={onDone}
+    />
+  );
 };

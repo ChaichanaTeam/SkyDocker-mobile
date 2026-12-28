@@ -13,7 +13,7 @@ import {
 import { styles } from "@/components/ui/auth/confirmEmail/styles/ConfirmEmailScreen.styles";
 import type { ConfirmEmailScreenProps } from "@/components/ui/auth/confirmEmail/types";
 import { OTP_LENGTH as CODE_LENGTH, otpSchema } from "@/validators/otp.schema";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,7 +27,9 @@ import {
 
 export const ConfirmEmailScreen = ({
   nextRoute = "/(tabs)",
+  variant = "register",
 }: ConfirmEmailScreenProps) => {
+  const isReset = variant === "reset";
   const router = useRouter();
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const [code, setCode] = useState(() => createEmptyOtpCode(CODE_LENGTH));
@@ -60,12 +62,15 @@ export const ConfirmEmailScreen = ({
   };
 
   const handleCodeChange = (index: number, value: string) => {
-    if (value.length === CODE_LENGTH) {
-      updateCode(applyOtpInput(createEmptyOtpCode(CODE_LENGTH), 0, value));
+    const input =
+      value.length === CODE_LENGTH
+        ? value
+        : stripPreviousOtpChar(codeRef.current[index], value);
+    if (input.length >= CODE_LENGTH) {
+      updateCode(applyOtpInput(createEmptyOtpCode(CODE_LENGTH), 0, input));
       focusInput(CODE_LENGTH - 1);
       return;
     }
-    const input = stripPreviousOtpChar(codeRef.current[index], value);
     const nextCode = applyOtpInput(codeRef.current, index, input);
 
     updateCode(nextCode);
@@ -99,7 +104,8 @@ export const ConfirmEmailScreen = ({
     }
   };
 
-  if (step === "email") return <Redirect href="/(auth)/signup" />;
+  if (step === "email")
+    return <Redirect href={isReset ? "/(auth)/signin" : "/(auth)/signup"} />;
 
   const handleResend = async () => {
     try {
@@ -120,7 +126,11 @@ export const ConfirmEmailScreen = ({
 
     try {
       await confirmOtp(data.code);
-      router.replace(nextRoute);
+      if (isReset) {
+        router.push(nextRoute);
+      } else {
+        router.replace(nextRoute);
+      }
     } catch {}
   };
 
@@ -135,11 +145,13 @@ export const ConfirmEmailScreen = ({
       >
         <View style={styles.header}>
           <TextField style={styles.title} variant="title">
-            Confirm email
+            {isReset ? "Enter code" : "Confirm email"}
           </TextField>
 
           <TextField style={styles.subtitle} variant="subtitle">
-            enter the code thats was sent on your email
+            {isReset
+              ? "Enter the code that was sent on your email"
+              : "enter the code thats was sent on your email"}
           </TextField>
         </View>
 
@@ -162,7 +174,7 @@ export const ConfirmEmailScreen = ({
               value={character}
               onChangeText={(value) => handleCodeChange(index, value)}
               onKeyPress={(event) => handleKeyPress(index, event)}
-              maxLength={CODE_LENGTH}
+              maxLength={CODE_LENGTH + 1}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="default"
@@ -197,8 +209,8 @@ export const ConfirmEmailScreen = ({
         <View style={styles.bottomRow}>
           <Button
             text="Back"
-            disabled={isSubmitting}
             onPress={handleBack}
+            disabled={isSubmitting}
             size="small"
             variant="text"
             activeOpacity={0.7}

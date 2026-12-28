@@ -36,17 +36,18 @@ type Props = { onDone: () => void };
 
 export const AddDocumentFormBody = ({
   profile,
+  hasOperatorDocument,
   onDone,
-}: Props & { profile: PilotProfile }) => {
+}: Props & { profile: PilotProfile; hasOperatorDocument: boolean }) => {
   const needsPilotNumber = !profile.pilot_number?.trim();
-  const documentOptions = availableDocuments(profile.pilot_number);
+  const documentOptions = availableDocuments(hasOperatorDocument);
   const [fullname, setFullName] = useState(
     `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim(),
   );
   const [phone, setPhone] = useState(profile.phone_number ?? "");
   const [pilotNumber, setPilotNumber] = useState("");
   const [docType, setDocType] = useState<VerificationDocumentType | null>(
-    needsPilotNumber ? "operator_number" : null,
+    hasOperatorDocument ? null : "operator_number",
   );
   const [file, setFile] = useState<DocumentFile | null>(null);
   const [fileName, setFileName] = useState("");
@@ -59,7 +60,7 @@ export const AddDocumentFormBody = ({
   const lock = useRef(false);
   const [fileError, setFileError] = useState<string>();
   const form = useFormValidation(
-    documentSchema(profile.pilot_number),
+    documentSchema(profile.pilot_number, hasOperatorDocument),
     {
       fullname,
       phone,
@@ -76,7 +77,7 @@ export const AddDocumentFormBody = ({
     lock.current = true;
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ALLOWED_MIME_TYPES,
+        type: [...ALLOWED_MIME_TYPES],
         copyToCacheDirectory: true,
         multiple: false,
       });
@@ -181,7 +182,7 @@ export const AddDocumentFormBody = ({
           field={form.field("docType")}
           value={docType}
           options={documentOptions}
-          locked={needsPilotNumber}
+          locked={!hasOperatorDocument}
           onChange={(value) => {
             setErrors([]);
             setDocType(value);

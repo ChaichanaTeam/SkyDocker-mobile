@@ -57,7 +57,11 @@ const flightNumber = (key: keyof typeof CHECK_IN_LIMITS, limit?: number) => {
 };
 
 export function draftRadius(range: string, drone?: DroneOption) {
-  return flightNumber("range", drone?.maxRangeM).safeParse(range).data ?? null;
+  return (
+    flightNumber("range", drone?.maxRangeM).safeParse(range).data ??
+    drone?.maxRangeM ??
+    null
+  );
 }
 
 export function checkInSchema(
@@ -295,7 +299,6 @@ export const parseCheckInFeature = (value: unknown): CheckInFeature => {
     typeof p.status !== "string" ||
     typeof p.contact !== "string" ||
     typeof p.range !== "number" ||
-    !(p.range > 0) ||
     typeof p.height !== "number" ||
     typeof p.time !== "number" ||
     typeof p.start_at !== "string" ||

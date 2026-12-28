@@ -5,12 +5,13 @@ import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
 import { TextField } from "@/components/shared/ui/Text/TextField";
+import { useSignUp } from "@/hooks/useSignUp";
 import { signIn } from "@app/api/services/auth.service";
 import { isApiError } from "@app/api/types/apiError";
 import { colors } from "@/theme";
 import { signInSchema } from "@/validators/auth.schema";
 import { icons } from "@assets/icons";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -25,6 +26,8 @@ export const SignInScreen = () => {
   const form = useFormValidation(signInSchema, { email, password });
   const emailField = form.field("email");
   const passwordField = form.field("password");
+  const { startPasswordReset, isSubmitting: isResetting } = useSignUp();
+  const isBusy = isSigningIn || isResetting;
   const EyeIcon = icons.Eye;
   const EyeOffIcon = icons.EyeOff;
 
@@ -46,6 +49,30 @@ export const SignInScreen = () => {
     } finally {
       submitting.current = false;
       setIsSigningIn(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (submitting.current) return;
+    setFormError(null);
+    const { data } = signInSchema.shape.email.safeParse(email);
+    if (!data) {
+      emailField.onBlur();
+      return;
+    }
+
+    submitting.current = true;
+    try {
+      await startPasswordReset(data);
+      router.push("/(auth)/reset-code");
+    } catch (error) {
+      setFormError(
+        isApiError(error)
+          ? error.message
+          : "Unable to reset password right now",
+      );
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -80,7 +107,7 @@ export const SignInScreen = () => {
               setEmail(value);
               setFormError(null);
             }}
-            editable={!isSigningIn}
+            editable={!isBusy}
             onBlur={emailField.onBlur}
             placeholder="name@example.com"
             placeholderTextColor={colors.backgroundWhite80}
@@ -117,7 +144,7 @@ export const SignInScreen = () => {
                 { flex: 1, paddingLeft: 0, paddingRight: 0 },
               ]}
               value={password}
-              editable={!isSigningIn}
+              editable={!isBusy}
               onBlur={passwordField.onBlur}
               onChangeText={(value) => {
                 setPassword(value);
@@ -154,17 +181,18 @@ export const SignInScreen = () => {
         <FieldError dark field={passwordField} />
       </View>
 
-      <Link href="/(auth)/forgot-password" asChild>
-        <Button
-          style={styles.forgotPasswordLink}
-          variant="text"
-          activeOpacity={0.7}
-        >
-          <TextField style={styles.forgotPasswordText}>
-            Forgot the password
-          </TextField>
-        </Button>
-      </Link>
+      <Button
+        style={styles.forgotPasswordLink}
+        variant="text"
+        activeOpacity={0.7}
+        onPress={handleForgotPassword}
+        loading={isResetting}
+        disabled={isBusy}
+      >
+        <TextField style={styles.forgotPasswordText}>
+          Forgot the password
+        </TextField>
+      </Button>
       {formError && (
         <TextField style={styles.errorText} variant="error">
           {formError}
@@ -177,7 +205,7 @@ export const SignInScreen = () => {
         style={{ marginTop: 24, maxWidth: "100%" }}
         onPress={handleSignIn}
         loading={isSigningIn}
-        disabled={isSigningIn}
+        disabled={isBusy}
         text="Sign In"
       />
 

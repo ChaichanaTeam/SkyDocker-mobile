@@ -8,7 +8,7 @@ import { PasswordRequirementList } from "@/components/ui/auth/signup/PasswordScr
 import type { PasswordScreenProps } from "@/components/ui/auth/signup/PasswordScreen/types";
 import { colors } from "@/theme";
 import { passwordSchema } from "@/validators/password.schema";
-import { useSignUp } from "@app/api/context/SignUpContext";
+import { useSignUp } from "@/hooks/useSignUp";
 import { icons } from "@assets/icons";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
@@ -26,6 +26,7 @@ export const PasswordScreen = ({
     step,
     clearError,
     submitRegistration,
+    resetPassword,
     isSubmitting: isRegistrationSubmitting,
     error: registrationError,
   } = useSignUp();
@@ -35,9 +36,9 @@ export const PasswordScreen = ({
         title: "Create new password",
         subtitle: "Prove us that only you have permission to use drones. Again",
         passwordLabel: "New password",
-        passwordPlaceholder: "Example: Your favorite fruit",
+        passwordPlaceholder: "Example: fav fruit",
         confirmPasswordLabel: "Confirm Password",
-        confirmPasswordPlaceholder: "Sample",
+        confirmPasswordPlaceholder: "Repeat",
       }
     : {
         title: "Enter Password",
@@ -54,15 +55,19 @@ export const PasswordScreen = ({
   });
   const first = form.field("password");
   const confirm = form.field("confirmPassword");
-  if (!isForgotPassword && step !== "password")
-    return <Redirect href="/(auth)/signup" />;
+  if (step !== "password")
+    return (
+      <Redirect href={isForgotPassword ? "/(auth)/signin" : "/(auth)/signup"} />
+    );
 
   const handleBack = () => router.back();
   const handleNext = async () => {
     const data = form.validate();
     if (!data || isRegistrationSubmitting) return;
     try {
-      if (!isForgotPassword) await submitRegistration(data.password);
+      await (isForgotPassword ? resetPassword : submitRegistration)(
+        data.password,
+      );
       router.replace("/(auth)/signin");
     } catch {}
   };
@@ -192,7 +197,7 @@ export const PasswordScreen = ({
         <FieldError dark field={confirm} />
       </View>
 
-      {!isForgotPassword && registrationError && (
+      {registrationError && (
         <TextField style={styles.errorText}>
           {registrationError.message}
         </TextField>

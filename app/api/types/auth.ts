@@ -46,4 +46,5 @@ export interface RegistrationDraft {
   email?: string;
   verify_token?: string;
   registration_token?: string;
+  flow?: "register" | "reset";
 }
