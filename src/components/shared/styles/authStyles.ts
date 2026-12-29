@@ -85,9 +85,6 @@ export const authStyles = StyleSheet.create({
     paddingVertical: 12,
     justifyContent: "center",
   },
-  containerValid: {
-    borderColor: "#22C55E",
-  },
   containerInvalid: {
     borderColor: "#EF4444",
   },

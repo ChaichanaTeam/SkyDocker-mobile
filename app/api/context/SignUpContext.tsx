@@ -38,7 +38,7 @@ const toApiError = (e: unknown): ApiError =>
     : {
         kind: "invalid-response",
         status: 0,
-        message: "Unknown error",
+        message: e instanceof Error ? e.message : "Unknown error",
       };
 
 const configurationError = (message: string): ApiError => ({
@@ -87,6 +87,12 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     },
     [],
   );
+
+  const clearError = useCallback(() => setError(null), []);
+  const reset = useCallback(() => {
+    commit({}, "email");
+    clearError();
+  }, [commit, clearError]);
 
   const run = useCallback(
     async (key: ActionKey, action: () => Promise<void>): Promise<void> => {
@@ -139,7 +145,12 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
         const res = await verify(otp, current.verify_token);
         if (!isSameFlow(current, draftRef.current)) throw flowChangedError;
         commit(
-          { ...draftRef.current, otp, registration_token: res.token },
+          {
+            email: current.email,
+            flow: current.flow,
+            verify_token: current.verify_token,
+            registration_token: res.token,
+          },
           "password",
         );
       }),
@@ -150,12 +161,15 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
     () =>
       run("otp-resend", async () => {
         const current = draftRef.current;
-        if (!current.email) return;
+        if (!current.email) throw configurationError("Request a new code.");
         const request =
           current.flow === "reset" ? requestPasswordResetOtp : requestOtp;
         const { token } = await request(current.email);
         if (!isSameFlow(current, draftRef.current)) throw flowChangedError;
-        commit({ ...draftRef.current, verify_token: token }, "otp");
+        commit(
+          { email: current.email, flow: current.flow, verify_token: token },
+          "otp",
+        );
       }),
     [run, commit],
   );
@@ -194,6 +208,8 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       resetPassword,
       confirmOtp,
       resendOtp,
+      clearError,
+      reset,
     }),
     [
       step,
@@ -206,6 +222,8 @@ export const SignUpProvider = ({ children }: { children: ReactNode }) => {
       resetPassword,
       confirmOtp,
       resendOtp,
+      clearError,
+      reset,
     ],
   );
 

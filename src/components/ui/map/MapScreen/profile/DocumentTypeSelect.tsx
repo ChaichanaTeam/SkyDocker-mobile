@@ -1,3 +1,5 @@
+import { FieldError, invalidBorder } from "@/components/shared/ui/FormField";
+import type { ValidationField } from "@/hooks/useFormValidation";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -8,6 +10,7 @@ import type { VerificationDocumentType } from "@app/api/types/pilots";
 import { profileStyles as styles } from "@components/ui/map/MapScreen/styles/ProfileSheet.styles";
 
 type Props = {
+  field: ValidationField;
   value: VerificationDocumentType | null;
   options: VerificationDocumentType[];
   locked?: boolean;
@@ -15,6 +18,7 @@ type Props = {
 };
 
 export const DocumentTypeSelect = ({
+  field,
   value,
   options,
   locked,
@@ -26,8 +30,11 @@ export const DocumentTypeSelect = ({
     <View>
       <Pressable
         disabled={locked}
-        onPress={() => setOpen((o) => !o)}
-        style={styles.selectRow}
+        onPress={() => {
+          if (open) field.onBlur();
+          setOpen(!open);
+        }}
+        style={[styles.selectRow, field.error && invalidBorder]}
       >
         <TextField
           style={value ? styles.selectValue : styles.selectPlaceholder}
@@ -42,6 +49,7 @@ export const DocumentTypeSelect = ({
           />
         )}
       </Pressable>
+      <FieldError field={field} />
 
       {open && (
         <View style={styles.selectList}>
@@ -50,6 +58,7 @@ export const DocumentTypeSelect = ({
               key={option}
               onPress={() => {
                 onChange(option);
+                field.onBlur();
                 setOpen(false);
               }}
               style={styles.selectOption}

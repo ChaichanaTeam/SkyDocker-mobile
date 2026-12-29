@@ -1,10 +1,10 @@
+import { FormScrollView } from "@/components/shared/ui/FormField";
 import { useCallback } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -35,15 +35,12 @@ export const CheckInSheet = ({
   const handleClose = useCallback((): void => {
     onClose();
   }, [onClose]);
-  const {
-    dragGesture,
-    handleSheetLayout,
-    sheetAnimatedStyle,
-  } = useCheckInSheetGesture({
-    isVisible,
-    onClose: handleClose,
-    windowHeight,
-  });
+  const { dragGesture, handleSheetLayout, sheetAnimatedStyle } =
+    useCheckInSheetGesture({
+      isVisible,
+      onClose: handleClose,
+      windowHeight,
+    });
 
   const handleAccessibilityAction = useCallback(
     (event: { nativeEvent: { actionName: string } }): void => {
@@ -100,7 +97,7 @@ export const CheckInSheet = ({
                 <View style={styles.handle} />
               </View>
             </GestureDetector>
-            <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+            <FormScrollView bounces={false} keyboardShouldPersistTaps="handled">
               <CheckInForm
                 appearance={appearance}
                 isCompactLayout={isCompactLayout}
@@ -108,7 +105,7 @@ export const CheckInSheet = ({
                 isMutationPending={isMutationPending}
                 checkIns={checkIns}
               />
-            </ScrollView>
+            </FormScrollView>
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>

@@ -1,23 +1,14 @@
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { z } from "zod";
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
+const INVALID_EMAIL = "Enter a valid email address.";
+const requiredEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Email is required.");
 
-export function isEmailValid(email: string): boolean {
-  return EMAIL_PATTERN.test(normalizeEmail(email));
-}
-
-export function getEmailValidationError(email: string): string | null {
-  const normalizedEmail = normalizeEmail(email);
-
-  if (!normalizedEmail) {
-    return "Email is required";
-  }
-
-  if (!EMAIL_PATTERN.test(normalizedEmail)) {
-    return "Enter a valid email address";
-  }
-
-  return null;
-}
+export const emailSchema = requiredEmail.pipe(z.email(INVALID_EMAIL));
+export const signInEmailSchema = requiredEmail.regex(
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  INVALID_EMAIL,
+);

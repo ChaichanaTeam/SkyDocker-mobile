@@ -11,12 +11,15 @@ export const stripPreviousOtpChar = (previous: string, value: string) =>
         : value;
 
 export const normalizeOtpInput = (value: string) =>
-  value.replace(/[^a-zA-Z0-9]/g, "").split("");
+  value
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .split("");
 
 export const applyOtpInput = (
   currentCode: string[],
   startIndex: number,
-  value: string
+  value: string,
 ) => {
   const nextCode = [...currentCode];
   const characters = normalizeOtpInput(value);
@@ -42,12 +45,9 @@ export const getPreviousOtpIndex = (index: number) => Math.max(index - 1, 0);
 export const getNextOtpIndex = (
   startIndex: number,
   value: string,
-  codeLength: number
+  codeLength: number,
 ) => {
   const inputLength = normalizeOtpInput(value).length;
 
   return Math.min(startIndex + inputLength, codeLength - 1);
 };
-
-export const isOtpCodeComplete = (code: string[]) =>
-  code.every((character) => character.length === 1);

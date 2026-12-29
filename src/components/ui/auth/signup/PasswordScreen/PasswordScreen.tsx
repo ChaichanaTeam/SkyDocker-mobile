@@ -1,3 +1,5 @@
+import { FieldError, FormScrollView } from "@/components/shared/ui/FormField";
+import { useFormValidation } from "@/hooks/useFormValidation";
 import { authStyles as styles } from "@/components/shared/styles/authStyles";
 import { Button } from "@/components/shared/ui/Button/Button";
 import { InputField } from "@/components/shared/ui/Input/InputField";
@@ -5,12 +7,12 @@ import { TextField } from "@/components/shared/ui/Text/TextField";
 import { PasswordRequirementList } from "@/components/ui/auth/signup/PasswordScreen/features/PasswordRequirementsList";
 import type { PasswordScreenProps } from "@/components/ui/auth/signup/PasswordScreen/types";
 import { colors } from "@/theme";
-import { isPasswordValid } from "@/validators/password.schema";
+import { passwordSchema } from "@/validators/password.schema";
 import { useSignUp } from "@/hooks/useSignUp";
 import { icons } from "@assets/icons";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 export const PasswordScreen = ({
   variant = "default",
@@ -19,9 +21,10 @@ export const PasswordScreen = ({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const isForgotPassword = variant === "forgot-password";
   const {
+    step,
+    clearError,
     submitRegistration,
     resetPassword,
     isSubmitting: isRegistrationSubmitting,
@@ -46,46 +49,25 @@ export const PasswordScreen = ({
         confirmPasswordPlaceholder: "Confirm password",
       };
 
-  const passwordValid = isPasswordValid(password);
-  const passwordsMatch =
-    confirmPassword.length > 0 && confirmPassword === password;
+  const form = useFormValidation(passwordSchema, {
+    password,
+    confirmPassword,
+  });
+  const first = form.field("password");
+  const confirm = form.field("confirmPassword");
+  if (step !== "password")
+    return (
+      <Redirect href={isForgotPassword ? "/(auth)/signin" : "/(auth)/signup"} />
+    );
 
-  const shouldShowPasswordValidation = password.length > 0;
-
-  const passwordBorderStyle = !shouldShowPasswordValidation
-    ? null
-    : passwordValid
-      ? styles.containerValid
-      : styles.containerInvalid;
-
-  const confirmBorderStyle =
-    confirmPassword.length === 0
-      ? null
-      : passwordsMatch
-        ? styles.containerValid
-        : styles.containerInvalid;
-
-  const handleBack = () => {
-    router.back();
-  };
-
+  const handleBack = () => router.back();
   const handleNext = async () => {
-    setFormError(null);
-
-    if (!passwordValid) {
-      setFormError("Enter a password that meets all requirements");
-      return;
-    }
-
-    if (!passwordsMatch) {
-      setFormError("Passwords do not match");
-      return;
-    }
-
-    if (isRegistrationSubmitting) return;
-
+    const data = form.validate();
+    if (!data || isRegistrationSubmitting) return;
     try {
-      await (isForgotPassword ? resetPassword : submitRegistration)(password);
+      await (isForgotPassword ? resetPassword : submitRegistration)(
+        data.password,
+      );
       router.replace("/(auth)/signin");
     } catch {}
   };
@@ -94,10 +76,9 @@ export const PasswordScreen = ({
   const EyeOffIcon = icons.EyeOff;
 
   return (
-    <ScrollView
+    <FormScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
     >
       <TextField style={styles.title} variant="title">
         {content.title}
@@ -107,7 +88,9 @@ export const PasswordScreen = ({
       </TextField>
 
       <View style={styles.inputWrapper}>
-        <View style={[styles.container, passwordBorderStyle]}>
+        <View
+          style={[styles.container, first.error && styles.containerInvalid]}
+        >
           <TextField style={styles.label} variant="label">
             {content.passwordLabel}
           </TextField>
@@ -124,11 +107,11 @@ export const PasswordScreen = ({
                 { flex: 1, paddingLeft: 0, paddingRight: 0 },
               ]}
               value={password}
+              editable={!isRegistrationSubmitting}
+              onBlur={first.onBlur}
               onChangeText={(value) => {
+                clearError();
                 setPassword(value);
-                if (formError) {
-                  setFormError(null);
-                }
               }}
               placeholder={content.passwordPlaceholder}
               placeholderTextColor={colors.backgroundWhite80}
@@ -156,22 +139,13 @@ export const PasswordScreen = ({
             </Button>
           </View>
         </View>
+        <FieldError dark field={first} />
       </View>
 
-      {formError && (
-        <TextField style={styles.errorText} variant="error">
-          {formError}
-        </TextField>
-      )}
-
-      {registrationError && (
-        <TextField style={styles.errorText} variant="error">
-          {registrationError.message}
-        </TextField>
-      )}
-
       <View style={[styles.inputWrapper, { marginTop: 20 }]}>
-        <View style={[styles.container, confirmBorderStyle]}>
+        <View
+          style={[styles.container, confirm.error && styles.containerInvalid]}
+        >
           <TextField style={styles.label} variant="label">
             {content.confirmPasswordLabel}
           </TextField>
@@ -188,7 +162,12 @@ export const PasswordScreen = ({
                 { flex: 1, paddingLeft: 0, paddingRight: 0 },
               ]}
               value={confirmPassword}
-              onChangeText={setConfirmPassword}
+              editable={!isRegistrationSubmitting}
+              onBlur={confirm.onBlur}
+              onChangeText={(value) => {
+                clearError();
+                setConfirmPassword(value);
+              }}
               placeholder={content.confirmPasswordPlaceholder}
               placeholderTextColor={colors.backgroundWhite80}
               secureTextEntry={!showConfirmPassword}
@@ -215,13 +194,20 @@ export const PasswordScreen = ({
             </Button>
           </View>
         </View>
+        <FieldError dark field={confirm} />
       </View>
 
+      {registrationError && (
+        <TextField style={styles.errorText}>
+          {registrationError.message}
+        </TextField>
+      )}
       <PasswordRequirementList password={password} />
 
       <View style={styles.bottomRow}>
         <Button
           text="Back"
+          disabled={isRegistrationSubmitting}
           onPress={handleBack}
           size="small"
           variant="text"
@@ -232,12 +218,11 @@ export const PasswordScreen = ({
           text={"Next"}
           loading={isRegistrationSubmitting}
           activeOpacity={0.8}
-          disabled={!passwordValid || !passwordsMatch || isRegistrationSubmitting}
           onPress={handleNext}
           size="small"
           variant="secondary"
         />
       </View>
-    </ScrollView>
+    </FormScrollView>
   );
 };
